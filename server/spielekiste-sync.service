@@ -1,0 +1,24 @@
+# systemd-Dienst für den Spielekiste-Abgleich.
+# Installation: siehe server/README.md. BENUTZER unten durch deinen Raspi-Benutzer ersetzen.
+[Unit]
+Description=Spielekiste-Abgleich (Familien-Bestenlisten)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=BENUTZER
+WorkingDirectory=/opt/spielekiste-sync
+# --origin: Adresse, unter der die App läuft (ohne Pfad). Läuft sie woanders, anpassen oder weglassen (= alle).
+# --trust-proxy: nur nötig hinter Caddy/nginx auf demselben Raspi (Variante B in der Anleitung).
+ExecStart=/usr/bin/python3 /opt/spielekiste-sync/spielekiste_sync.py --origin https://mohnstollen.github.io
+Restart=on-failure
+RestartSec=5
+# Absicherung: Der Dienst darf nur in seinem eigenen Ordner schreiben
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/spielekiste-sync
+
+[Install]
+WantedBy=multi-user.target

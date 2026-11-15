@@ -1,0 +1,4 @@
+# Familiencodes für den Spielekiste-Abgleich – eine Zeile je Familie, mindestens 8 Zeichen.
+# Datei als familiencodes.txt neben spielekiste_sync.py speichern. Wer den Code kennt, kann mitspielen.
+# Tipp: einen langen, zufälligen Code wählen, z. B. mit:  python3 -c "import secrets; print(secrets.token_urlsafe(12))"
+Familie-Beispiel-bitte-aendern
