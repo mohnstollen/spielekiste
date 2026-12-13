@@ -28,6 +28,11 @@ und erst wiederholt, wenn neue ausgehen.
 
 Dazu `druck.html`: das Sudoku-Druckstudio (vier Sudokus pro A4-Seite, Schwierigkeit je Rätsel wählbar, optional Lösungsseite).
 
+Und `kreuzwort.html`: **Kreuzworträtsel zum Ausdrucken** – rechteckige Rätsel mit schwarzen Feldern und Hinweisliste
+(Waagerecht/Senkrecht), ein Rätsel pro A4-Blatt. Größe (11×11 bis 13×13, 11×15), Schwierigkeit, Umlaute als AE/OE/UE oder Ä/Ö/Ü,
+Lösungswort, Wortlängen und Lösungsseite wählbar; mehrere Blätter auf einmal. Jedes Rätsel hat eine Nummer:
+dieselbe Nummer mit denselben Einstellungen ergibt immer dasselbe Rätsel.
+
 Reines HTML/CSS/JavaScript, ohne Build-Schritt und ohne externe Abhängigkeiten.
 Nach dem ersten Aufruf läuft alles komplett offline.
 
@@ -84,6 +89,9 @@ js/lib/chess-ai.js      Schach-KI: Bewertung (Feldtabellen, Mattführung), Alpha
 js/lib/chess-worker.js  Web Worker, in dem die KI rechnet; chess-engine.js spricht mit ihm (Rückfall: direkt rechnen)
 js/lib/quiz-questions.js Fragen der Quizleiter (Stufe, Kategorie, Frage, richtige und drei falsche Antworten)
 js/lib/chess-puzzles.js Aufgaben-Sammlung, erzeugt mit tools/make-puzzles.mjs (Engine-Partien mit eingestreutem Patzer)
+js/lib/crossword-core.js  Kreuzworträtsel-Generator: füllt das Raster Feld für Feld mit Rücksetzen (Präfixbaum), nummeriert, wählt Hinweise und Lösungswort
+js/lib/crossword-worker.js Web Worker für den Generator (kreuzwort.html)
+js/lib/crossword-words.js  Wörter und Hinweise, erzeugt mit tools/make-crossword-words.mjs (CC BY-SA 4.0, siehe unten)
 js/games/*.js        ein Modul pro Spiel
 ```
 
@@ -101,3 +109,20 @@ und in `sw.js` zur Dateiliste hinzufügen. Ein Spiel ist ein Objekt mit:
 | `start(el, ctx)` | Spiel aufbauen; gibt `{key, pause, resume, resize, destroy}` zurück |
 
 `ctx` bietet `daily` (null oder `{key, index, seed}`), `saved`, `save(state)`, `finish({won, value, detail, draw, title, quiet})` (quiet = nur speichern, das Spiel zeigt das Ergebnis selbst), `restart(abandonResult)`, `setInfo(html)`, `fmtTime`, `toast`, `modal`.
+
+## Wortdaten der Kreuzworträtsel
+
+`js/lib/crossword-words.js` stammt aus den Daten von [raetsel-zum-ausdrucken.de](https://raetsel-zum-ausdrucken.de/daten/)
+(Synonyme © [OpenThesaurus](https://www.openthesaurus.de)-Mitwirkende, Geläufigkeit aus wordfreq) und steht wie diese unter
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.de). Verändert: Auswahl, Hinweise gefiltert
+(keine, die das Wort verraten oder länger als 28 Zeichen sind), höchstens vier Hinweise je Wort.
+Der Programmcode ist davon nicht betroffen.
+
+Neuen Datenstand einspielen (Node 22.15 oder neuer):
+
+```bash
+curl -O https://raetsel-zum-ausdrucken.de/daten/2612.sqlite.zst
+node tools/make-crossword-words.mjs 2612.sqlite.zst
+```
+
+Achtung: Mit einer neuen Wortliste ergeben die Rätselnummern andere Rätsel.
