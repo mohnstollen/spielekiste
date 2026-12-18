@@ -26,7 +26,8 @@ und erst wiederholt, wenn neue ausgehen.
 **Rätsel des Tages:** Sudoku, Minesweeper und FreeCell liefern jeden Tag dasselbe Rätsel auf allen Geräten
 (Zufall aus dem Datum). Mit Tagesserie und „Ergebnis teilen“ zum Vergleichen – ganz ohne Server.
 
-Dazu `druck.html`: das Sudoku-Druckstudio (vier Sudokus pro A4-Seite, Schwierigkeit je Rätsel wählbar, optional Lösungsseite).
+Dazu `druck.html`: das Sudoku-Druckstudio (vier Sudokus pro A4-Seite, je Rätsel klassisch, **X-Sudoku** oder **Killer-Sudoku**
+und eine Schwierigkeit, Spielregeln aufs Blatt und Lösungsseite wählbar; klassische und X-Sudokus lassen sich auch selbst eintippen).
 
 Dazu `strassen.html`: das **Zahlenstraßen-Druckstudio** – vier Rätsel pro A4-Seite, je Rätsel 6 × 6 oder 9 × 9 und
 eine von vier Schwierigkeitsstufen, Spielregeln aufs Blatt und Lösungsseite wählbar. Jedes Rätsel hat genau eine Lösung;
@@ -84,7 +85,9 @@ css/style.css
 js/app.js            Menü, Navigation, Profile, Bestenlisten, Statistik, Einstellungen
 js/storage.js        Speicher (IndexedDB, Rückfall localStorage)
 js/lib/util.js       Stoppuhr, Wischgesten, Hilfsfunktionen
-js/lib/sudoku-core.js  Sudoku-Generator und Löser (gleicher Kern wie im Druckstudio)
+js/lib/sudoku-core.js  Sudoku-Generator und Löser für klassisch und X-Sudoku (Spiel und Druckstudio)
+js/lib/killer-core.js  Killer-Sudoku: Käfige bilden, eindeutig machen (teilen) und erschweren (zusammenlegen), Löser, Bewertung
+js/lib/sudoku-worker.js Web Worker für das Druckstudio (druck.html)
 js/lib/cards.js      Kartendarstellung, Ziehen/Antippen, FreeCell-Spielnummern
 js/lib/chess-core.js    Schachregeln: FEN, Zuggenerator, Schach/Matt/Patt, Notation (K D T L S), Erklärungen für unerlaubte Züge
 js/lib/chess-board.js   Schachbrett mit eigenen SVG-Figuren, Antippen/Ziehen, Markierungen, Pfeile, Animation
