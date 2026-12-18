@@ -28,6 +28,10 @@ und erst wiederholt, wenn neue ausgehen.
 
 Dazu `druck.html`: das Sudoku-Druckstudio (vier Sudokus pro A4-Seite, Schwierigkeit je Rätsel wählbar, optional Lösungsseite).
 
+Dazu `strassen.html`: das **Zahlenstraßen-Druckstudio** – vier Rätsel pro A4-Seite, je Rätsel 6 × 6 oder 9 × 9 und
+eine von vier Schwierigkeitsstufen, Spielregeln aufs Blatt und Lösungsseite wählbar. Jedes Rätsel hat genau eine Lösung;
+die Stufe ergibt sich daraus, welche Lösungsschritte nötig sind.
+
 Und `kreuzwort.html`: **Kreuzworträtsel zum Ausdrucken** – rechteckige Rätsel mit schwarzen Feldern und Hinweisliste
 (Waagerecht/Senkrecht), ein Rätsel pro A4-Blatt. Größe (11×11 bis 13×13, 11×15), Schwierigkeit, Umlaute als AE/OE/UE oder Ä/Ö/Ü,
 Lösungswort, Wortlängen und Lösungsseite wählbar; mehrere Blätter auf einmal. Jedes Rätsel hat eine Nummer:
@@ -91,6 +95,8 @@ js/lib/quiz-questions.js Fragen der Quizleiter (Stufe, Kategorie, Frage, richtig
 js/lib/chess-puzzles.js Aufgaben-Sammlung, erzeugt mit tools/make-puzzles.mjs (Engine-Partien mit eingestreutem Patzer)
 js/lib/crossword-core.js  Kreuzworträtsel-Generator: füllt das Raster Feld für Feld mit Rücksetzen (Präfixbaum), nummeriert, wählt Hinweise und Lösungswort
 js/lib/crossword-worker.js Web Worker für den Generator (kreuzwort.html)
+js/lib/strassen-core.js   Zahlenstraßen: Generator (Muster, Füllen, Vorgaben entfernen), Löser, Bewertung nach Lösungsschritten
+js/lib/strassen-worker.js Web Worker für den Generator (strassen.html)
 js/lib/crossword-words.js  Wörter und Hinweise, erzeugt mit tools/make-crossword-words.mjs (CC BY-SA 4.0, siehe unten)
 js/games/*.js        ein Modul pro Spiel
 ```

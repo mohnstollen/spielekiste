@@ -275,6 +275,7 @@ function homeView() {
       <a href="#/bestenliste">🏆 Bestenlisten</a>
       <a href="#/statistik">📊 Meine Statistik</a>
       <a href="druck.html">🖨️ Sudokus zum Ausdrucken</a>
+      <a href="strassen.html">🛣️ Zahlenstraßen zum Ausdrucken</a>
       <a href="kreuzwort.html">✏️ Kreuzworträtsel zum Ausdrucken</a>
       <a href="#/einstellungen">⚙️ Profile & Einstellungen</a>
       ${installPrompt ? '<button id="install">📲 Als App installieren</button>' : ''}
