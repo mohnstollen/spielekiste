@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zahlenstraßen-Druckstudio</title>
+<link rel="icon" href="icons/icon-192.png">
+<style>
+  :root {
+    --bg: #f4f2ee; --card: #fff; --ink: #1d1d1f; --muted: #6b6b70;
+    --line: #c9c6bf; --accent: #2f5d8a; --accent-2: #e8eef5; --error: #c0392b; --ok: #2e7d4f;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  .screen { max-width: 1100px; margin: 0 auto; padding: 24px 16px 48px; }
+  .applink { display: inline-block; margin-bottom: 10px; color: var(--accent); text-decoration: none; font-size: .92rem; }
+  header h1 { margin: 0 0 4px; font-size: 1.6rem; }
+  header p { margin: 0 0 18px; color: var(--muted); }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; background: var(--card); padding: 12px 16px; border-radius: 10px; border: 1px solid var(--line); margin-bottom: 10px; }
+  .toolbar:last-of-type { margin-bottom: 18px; }
+  .toolbar .grow { flex: 1; }
+  label { font-size: .92rem; display: inline-flex; gap: 6px; align-items: center; }
+  select, input[type=text], button { font: inherit; font-size: .92rem; }
+  select, input[type=text] { padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+  button { padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
+  button:hover { background: var(--accent-2); }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+  button.primary:hover { background: #244a6f; }
+  button:disabled { opacity: .5; cursor: wait; }
+  #slots { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; max-width: 820px; margin: 0 auto; }
+  @media (max-width: 720px) { #slots { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  .card-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .card-head strong { margin-right: auto; }
+  .board { width: 100%; max-width: 360px; aspect-ratio: 1; margin: 0 auto; }
+  .board svg { display: block; width: 100%; height: 100%; }
+  .board.busy { opacity: .35; }
+  .status { margin-top: 8px; font-size: .85rem; color: var(--muted); text-align: center; min-height: 1.2em; }
+  .status.ok { color: var(--ok); } .status.bad { color: var(--error); }
+  .hint { color: var(--muted); font-size: .88rem; margin-top: 20px; line-height: 1.5; }
+  .print { display: none; }
+
+  /* ---------- Druck ---------- */
+  @page { size: A4 portrait; margin: 10mm; }
+  @media print {
+    body { background: #fff; }
+    .screen { display: none; }
+    .print { display: block; }
+    .sheet { width: 190mm; height: 274mm; display: flex; flex-direction: column; page-break-after: always; break-after: page; font-family: Helvetica, Arial, sans-serif; }
+    .sheet:last-child { page-break-after: auto; break-after: auto; }
+    .sheet-title { text-align: center; font: 600 14pt Helvetica, Arial, sans-serif; margin: 0 0 2mm; min-height: 6mm; }
+    .sheet-grid { flex: 1; display: grid; grid-template-columns: 92mm 92mm; justify-content: space-between; align-content: space-evenly; }
+    .ps-label { font-size: 10pt; display: flex; justify-content: space-between; margin-bottom: 1.5mm; color: #333; }
+    .ps svg { display: block; width: 92mm; height: 92mm; }
+    .ps .none { width: 92mm; height: 92mm; border: 0.3mm dashed #999; display: flex; align-items: center; justify-content: center; font-size: 10pt; color: #777; }
+    .rules { font-size: 8.5pt; line-height: 1.35; color: #222; border-top: 0.2mm solid #999; padding-top: 2mm; margin-top: 2mm; }
+  }
+</style>
+</head>
+<body>
+<div class="screen">
+  <header>
+    <a class="applink" href="./">‹ Zur Spielekiste</a>
+    <h1>Zahlenstraßen-Druckstudio</h1>
+    <p>Vier Zahlenstraßen-Rätsel zusammenstellen, Größe und Schwierigkeit pro Rätsel wählen und auf ein A4-Blatt drucken.</p>
+  </header>
+
+  <div class="toolbar">
+    <label>Alle auf
+      <select id="allDiff"></select>
+    </label>
+    <label>Alle in
+      <select id="allSize"></select>
+    </label>
+    <button id="genAll">Alle neu erzeugen</button>
+    <span class="grow"></span>
+    <label>Schwarze Felder
+      <select id="blk"><option value="#000">schwarz</option><option value="#555">dunkelgrau (spart Toner)</option></select>
+    </label>
+  </div>
+  <div class="toolbar">
+    <label>Überschrift <input type="text" id="title" placeholder="optional" size="18"></label>
+    <label><input type="checkbox" id="withRules"> Spielregeln aufs Blatt</label>
+    <label><input type="checkbox" id="withSol"> Lösungsseite mitdrucken</label>
+    <span class="grow"></span>
+    <button id="printBtn" class="primary">Drucken</button>
+  </div>
+
+  <main id="slots"></main>
+
+  <p class="hint">
+    <b>Spielregeln:</b> In jedes weiße Feld kommt eine Ziffer von 1 bis 9 (beim 6 × 6-Gitter von 1 bis 6).
+    Jede Ziffer darf in jeder Zeile und Spalte höchstens einmal vorkommen – auch die Ziffern in schwarzen Feldern zählen mit.
+    Die schwarzen Felder teilen Zeilen und Spalten in Abschnitte. Die Ziffern jedes Abschnitts bilden eine <i>Straße</i>:
+    eine lückenlose Folge in beliebiger Reihenfolge, zum Beispiel 5 3 6 4. In schwarze Felder wird nichts eingetragen.<br>
+    <b>Schwierigkeitsgrade:</b> Leicht – Ziffern ausschließen und prüfen, welche Straßen in einen Abschnitt noch passen ·
+    Mittel – zusätzlich „sichere Ziffern“: Ziffern, die in jeder möglichen Straße eines Abschnitts vorkommen, fehlen im Rest der Zeile ·
+    Schwer – Paare und Tripel in Zeilen, jede Ziffer einzeln gegen ihre Straße prüfen ·
+    Extrem – mit diesen Schritten nicht lösbar, braucht längere Schlussketten oder Ausprobieren.
+    Jedes Rätsel hat genau eine Lösung.<br>
+    <b>Drucken:</b> Im Druckdialog „A4“ und Skalierung „100 %“ bzw. „Standard“ wählen, Kopf- und Fußzeilen ausschalten.
+    Deine aktuelle Zusammenstellung bleibt im Browser gespeichert.
+  </p>
+</div>
+
+<div id="printArea" class="print"></div>
+
+<script type="module">
+import { DIFFS, SIZES } from './js/lib/strassen-core.js';
+
+const STORE = 'zahlenstrassen-druckstudio-v1';
+const $ = s => document.querySelector(s);
+const esc = t => String(t).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+
+let state;
+try { state = JSON.parse(localStorage.getItem(STORE)); } catch (e) { state = null; }
+const valid = s => s && Array.isArray(s.slots) && s.slots.length === 4 && s.slots.every(x => SIZES[x.n] && DIFFS[x.diff]);
+if (!valid(state)) state = {
+  title: '', withSol: true, withRules: true, blk: '#000',
+  slots: [[6, 'leicht'], [9, 'leicht'], [9, 'mittel'], [9, 'schwer']].map(([n, diff]) => ({ n, diff, puzzle: null })),
+};
+const save = () => { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) { /* voll oder gesperrt */ } };
+
+/* ---------- Erzeugen: im Worker, sonst direkt ---------- */
+let worker = null, seq = 0;
+const pending = new Map();
+function getWorker() {
+  if (worker === false) return null;
+  if (!worker) {
+    try {
+      worker = new Worker(new URL('./js/lib/strassen-worker.js', import.meta.url), { type: 'module' });
+      worker.onmessage = e => { const r = pending.get(e.data.id); if (r) { pending.delete(e.data.id); r(e.data); } };
+      worker.onerror = () => { worker = false; const all = [...pending.values()]; pending.clear(); all.forEach(r => r({ error: 'worker' })); };
+    } catch (e) { worker = false; }
+  }
+  return worker || null;
+}
+async function make(n, diff) {
+  const wk = getWorker();
+  let res = wk ? await new Promise(r => { const id = ++seq; pending.set(id, r); wk.postMessage({ id, n, diff }); }) : null;
+  if (!res || res.error) {
+    const core = await import('./js/lib/strassen-core.js');
+    await new Promise(r => setTimeout(r, 20));
+    res = { puzzle: core.generate(n, diff) };
+  }
+  return res.puzzle;
+}
+
+/* ---------- Darstellung als SVG (Bildschirm und Druck) ---------- */
+function gridSVG(p, { solution = false, blk = state.blk } = {}) {
+  const n = p.n, font = 'font-family="Helvetica,Arial,sans-serif" text-anchor="middle" dominant-baseline="central"';
+  let out = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-0.04 -0.04 ${n + .08} ${n + .08}">`;
+  out += `<rect x="0" y="0" width="${n}" height="${n}" fill="#fff"/>`;
+  for (let i = 0; i < n * n; i++) {
+    const r = Math.floor(i / n), c = i % n, x = c + .5, y = r + .54;
+    if (p.black[i]) {
+      out += `<rect x="${c}" y="${r}" width="1" height="1" fill="${blk}"/>`;
+      if (p.grid[i]) out += `<text x="${x}" y="${y}" font-size=".6" font-weight="bold" fill="#fff" ${font}>${p.grid[i]}</text>`;
+    } else if (p.grid[i]) {
+      out += `<text x="${x}" y="${y}" font-size=".62" font-weight="bold" fill="#000" ${font}>${p.grid[i]}</text>`;
+    } else if (solution) {
+      out += `<text x="${x}" y="${y}" font-size=".55" fill="#666" ${font}>${p.solution[i]}</text>`;
+    }
+  }
+  for (let k = 1; k < n; k++) {
+    out += `<line x1="0" y1="${k}" x2="${n}" y2="${k}" stroke="#777" stroke-width=".022"/>`;
+    out += `<line x1="${k}" y1="0" x2="${k}" y2="${n}" stroke="#777" stroke-width=".022"/>`;
+  }
+  out += `<rect x="0" y="0" width="${n}" height="${n}" fill="none" stroke="#000" stroke-width=".07"/>`;
+  return out + '</svg>';
+}
+const labelOf = s => `${SIZES[s.n].label} · ${DIFFS[s.diff].label}`;
+
+/* ---------- Oberfläche ---------- */
+const opts = (obj, sel) => Object.entries(obj).map(([k, v]) => `<option value="${k}"${String(k) === String(sel) ? ' selected' : ''}>${v.label}</option>`).join('');
+const slotsEl = $('#slots');
+$('#allDiff').innerHTML = '<option value="">– Schwierigkeit –</option>' + opts(DIFFS, '');
+$('#allSize').innerHTML = '<option value="">– Größe –</option>' + opts(SIZES, '');
+for (const [id, key] of [['title', 'title']]) { $('#' + id).value = state[key] || ''; $('#' + id).oninput = e => { state[key] = e.target.value; save(); }; }
+for (const key of ['withSol', 'withRules']) { $('#' + key).checked = !!state[key]; $('#' + key).onchange = e => { state[key] = e.target.checked; save(); }; }
+$('#blk').value = state.blk; $('#blk').onchange = e => { state.blk = e.target.value; save(); state.slots.forEach((_, n) => refresh(n)); };
+
+function renderSlots() {
+  slotsEl.innerHTML = state.slots.map((s, n) => `
+    <section class="card" data-n="${n}">
+      <div class="card-head">
+        <strong>Rätsel ${n + 1}</strong>
+        <select class="size" aria-label="Größe">${opts(SIZES, s.n)}</select>
+        <select class="diff" aria-label="Schwierigkeit">${opts(DIFFS, s.diff)}</select>
+        <button class="gen">Neu</button>
+      </div>
+      <div class="board"></div>
+      <div class="status"></div>
+    </section>`).join('');
+  state.slots.forEach((_, n) => refresh(n));
+}
+const card = n => slotsEl.querySelector(`.card[data-n="${n}"]`);
+
+function refresh(n) {
+  const s = state.slots[n], c = card(n), st = c.querySelector('.status');
+  const p = s.puzzle && s.puzzle.n === s.n ? s.puzzle : null;
+  c.querySelector('.board').innerHTML = p ? gridSVG(p) : '';
+  if (!p) { st.className = 'status'; st.textContent = '–'; return; }
+  st.className = 'status ok';
+  st.textContent = `${labelOf(p)} · ${p.clues} Vorgaben · eindeutig lösbar` + (p.fallback ? ' · Stufe nicht genau getroffen, „Neu“ versuchen' : '');
+}
+
+const busy = new Set();
+async function generateSlot(n) {
+  if (busy.has(n)) return;
+  busy.add(n);
+  const c = card(n), board = c.querySelector('.board'), btn = c.querySelector('.gen'), s = state.slots[n];
+  board.classList.add('busy'); btn.disabled = true;
+  c.querySelector('.status').className = 'status';
+  c.querySelector('.status').textContent = 'erzeuge …';
+  const p = await make(s.n, s.diff);
+  busy.delete(n);
+  // Inzwischen umgestellt? Dann gilt der neuere Auftrag.
+  const cur = card(n);
+  if (p && p.n === s.n) s.puzzle = p;
+  if (cur) { cur.querySelector('.board').classList.remove('busy'); cur.querySelector('.gen').disabled = false; }
+  save(); if (cur) refresh(n);
+  if (p && (p.n !== s.n || p.diff !== s.diff)) generateSlot(n);
+}
+const generateAll = async () => { for (let n = 0; n < 4; n++) await generateSlot(n); };
+
+slotsEl.addEventListener('change', e => {
+  const c = e.target.closest('.card'); if (!c) return;
+  const n = +c.dataset.n, s = state.slots[n];
+  if (e.target.classList.contains('diff')) s.diff = e.target.value;
+  if (e.target.classList.contains('size')) s.n = +e.target.value;
+  save(); generateSlot(n);
+});
+slotsEl.addEventListener('click', e => {
+  if (!e.target.classList.contains('gen')) return;
+  generateSlot(+e.target.closest('.card').dataset.n);
+});
+$('#allDiff').onchange = e => {
+  if (!e.target.value) return;
+  state.slots.forEach(s => { s.diff = e.target.value; });
+  e.target.value = ''; renderSlots(); save(); generateAll();
+};
+$('#allSize').onchange = e => {
+  if (!e.target.value) return;
+  state.slots.forEach(s => { s.n = +e.target.value; });
+  e.target.value = ''; renderSlots(); save(); generateAll();
+};
+$('#genAll').onclick = generateAll;
+
+/* ---------- Druck ---------- */
+const RULES = `<b>So geht’s:</b> Trage in jedes weiße Feld eine Ziffer ein – von 1 bis 9, im 6 × 6-Gitter von 1 bis 6.
+  Jede Ziffer darf in jeder Zeile und Spalte nur einmal vorkommen; auch Ziffern in schwarzen Feldern zählen mit.
+  Weiße Felder, die in einer Zeile oder Spalte ohne Unterbrechung nebeneinanderliegen, bilden eine <i>Straße</i>:
+  Ihre Ziffern ergeben eine lückenlose Folge in beliebiger Reihenfolge, z. B. 4 2 5 3. In schwarze Felder kommt nichts.`;
+
+function buildPrint() {
+  const title = esc(state.title || '');
+  let html = `<div class="sheet"><div class="sheet-title">${title}</div><div class="sheet-grid">` +
+    state.slots.map((s, n) => `<div class="ps"><div class="ps-label"><span>Rätsel ${n + 1}</span><span>${s.puzzle ? labelOf(s.puzzle) : ''}</span></div>` +
+      (s.puzzle ? gridSVG(s.puzzle) : '<div class="none">kein Rätsel</div>') + '</div>').join('') +
+    '</div>' + (state.withRules ? `<div class="rules">${RULES}</div>` : '') + '</div>';
+  if (state.withSol) {
+    html += `<div class="sheet"><div class="sheet-title">Lösungen${title ? ' – ' + title : ''}</div><div class="sheet-grid">` +
+      state.slots.map((s, n) => `<div class="ps"><div class="ps-label"><span>Lösung ${n + 1}</span><span>${s.puzzle ? labelOf(s.puzzle) : ''}</span></div>` +
+        (s.puzzle ? gridSVG(s.puzzle, { solution: true }) : '<div class="none">kein Rätsel</div>') + '</div>').join('') +
+      '</div></div>';
+  }
+  $('#printArea').innerHTML = html;
+}
+window.addEventListener('beforeprint', buildPrint);
+$('#printBtn').onclick = () => { buildPrint(); window.print(); };
+
+renderSlots();
+// Beim ersten Start leere Plätze füllen
+(async () => { for (let n = 0; n < 4; n++) if (!state.slots[n].puzzle) await generateSlot(n); })();
+</script>
+</body>
+</html>
