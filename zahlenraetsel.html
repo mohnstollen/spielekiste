@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zahlenrätsel-Druckstudio</title>
+<link rel="icon" href="icons/icon-192.png">
+<style>
+  :root {
+    --bg: #f4f2ee; --card: #fff; --ink: #1d1d1f; --muted: #6b6b70;
+    --line: #c9c6bf; --accent: #2f5d8a; --accent-2: #e8eef5; --error: #c0392b; --ok: #2e7d4f;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  .screen { max-width: 1100px; margin: 0 auto; padding: 24px 16px 48px; }
+  .applink { display: inline-block; margin-bottom: 10px; color: var(--accent); text-decoration: none; font-size: .92rem; }
+  header h1 { margin: 0 0 4px; font-size: 1.6rem; }
+  header p { margin: 0 0 18px; color: var(--muted); }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; background: var(--card); padding: 12px 16px; border-radius: 10px; border: 1px solid var(--line); margin-bottom: 10px; }
+  .toolbar:last-of-type { margin-bottom: 18px; }
+  .toolbar .grow { flex: 1; }
+  label { font-size: .92rem; display: inline-flex; gap: 6px; align-items: center; }
+  select, input[type=text], button { font: inherit; font-size: .92rem; }
+  select, input[type=text] { padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+  button { padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
+  button:hover { background: var(--accent-2); }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+  button.primary:hover { background: #244a6f; }
+  button:disabled { opacity: .5; cursor: wait; }
+  #slots { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; max-width: 860px; margin: 0 auto; }
+  @media (max-width: 720px) { #slots { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  .card-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .card-head strong { margin-right: auto; }
+  .board { width: 100%; max-width: 360px; aspect-ratio: 1; margin: 0 auto; }
+  .board svg { display: block; width: 100%; height: 100%; }
+  .board.busy { opacity: .35; }
+  .status { margin-top: 8px; font-size: .85rem; color: var(--muted); text-align: center; min-height: 1.2em; }
+  .status.ok { color: var(--ok); }
+  .hint { color: var(--muted); font-size: .88rem; margin-top: 20px; line-height: 1.5; }
+  .print { display: none; }
+
+  /* ---------- Druck ---------- */
+  @page { size: A4 portrait; margin: 10mm; }
+  @media print {
+    body { background: #fff; }
+    .screen { display: none; }
+    .print { display: block; }
+    .sheet { width: 190mm; height: 274mm; display: flex; flex-direction: column; page-break-after: always; break-after: page; font-family: Helvetica, Arial, sans-serif; }
+    .sheet:last-child { page-break-after: auto; break-after: auto; }
+    .sheet-title { text-align: center; font-size: 14pt; font-weight: 600; margin: 0 0 2mm; min-height: 6mm; }
+    .sheet-grid { flex: 1; display: grid; grid-template-columns: 92mm 92mm; justify-content: space-between; align-content: space-evenly; }
+    .ps-label { font-size: 10pt; display: flex; justify-content: space-between; margin-bottom: 1.5mm; color: #333; }
+    .ps svg { display: block; width: 92mm; height: 92mm; }
+    .ps .none { width: 92mm; height: 92mm; border: 0.3mm dashed #999; display: flex; align-items: center; justify-content: center; font-size: 10pt; color: #777; }
+    .rules { font-size: 8.5pt; line-height: 1.35; color: #222; border-top: 0.2mm solid #999; padding-top: 2mm; margin-top: 2mm; }
+    .rules p { margin: 0 0 1mm; }
+  }
+</style>
+</head>
+<body>
+<div class="screen">
+  <header>
+    <a class="applink" href="./">‹ Zur Spielekiste</a>
+    <h1>Zahlenrätsel-Druckstudio</h1>
+    <p>Kakuro, Futoshiki und Rechenquadrate: vier Rätsel zusammenstellen, Art, Größe und Schwierigkeit pro Rätsel wählen und auf ein A4-Blatt drucken.</p>
+  </header>
+
+  <div class="toolbar">
+    <label>Alle als
+      <select id="allKind"></select>
+    </label>
+    <label>Alle auf
+      <select id="allDiff"></select>
+    </label>
+    <button id="genAll">Alle neu erzeugen</button>
+  </div>
+  <div class="toolbar">
+    <label>Überschrift <input type="text" id="title" placeholder="optional" size="18"></label>
+    <label><input type="checkbox" id="withRules"> Spielregeln aufs Blatt</label>
+    <label><input type="checkbox" id="withSol"> Lösungsseite mitdrucken</label>
+    <span class="grow"></span>
+    <button id="printBtn" class="primary">Drucken</button>
+  </div>
+
+  <main id="slots"></main>
+
+  <p class="hint">
+    <b>Kakuro:</b> In jedes weiße Feld kommt eine Ziffer von 1 bis 9. Die Ziffern eines waagerechten Abschnitts ergeben die Zahl
+    oben rechts im grauen Feld links davon, die eines senkrechten Abschnitts die Zahl unten links im grauen Feld darüber.
+    In einem Abschnitt kommt keine Ziffer doppelt vor.<br>
+    <b>Futoshiki:</b> Jede Zeile und Spalte enthält die Ziffern 1 bis zur Seitenlänge (bei 5 × 5 also 1 bis 5) je einmal.
+    Die Zeichen zwischen zwei Feldern zeigen mit der Spitze auf die kleinere Zahl.<br>
+    <b>Rechenquadrat:</b> Jede Zeile und Spalte enthält die Ziffern 1 bis zur Seitenlänge je einmal. Die Ziffern eines dick
+    umrandeten Käfigs ergeben mit der angegebenen Rechenart (+ − × :) das Ergebnis; bei − und : rechnet man mit der größeren
+    Zahl zuerst. In einem Käfig darf sich eine Ziffer wiederholen, wenn sie nicht in derselben Zeile oder Spalte steht.<br>
+    <b>Schwierigkeitsgrade:</b> Leicht – einfache Schlüsse genügen · Mittel – dazu Paare und Ziffern, die in einem Abschnitt
+    bzw. einer Zeile sicher sind · Schwer – dazu Tripel und jede Ziffer einzeln prüfen. „Schwer“ gibt es bei Futoshiki und
+    Rechenquadrat ab 6 × 6, bei Kakuro bis 10 × 10. Jedes Rätsel hat genau eine Lösung.<br>
+    <b>Drucken:</b> Im Druckdialog „A4“ und Skalierung „100 %“ bzw. „Standard“ wählen, Kopf- und Fußzeilen ausschalten.
+    Deine aktuelle Zusammenstellung bleibt im Browser gespeichert.
+  </p>
+</div>
+
+<div id="printArea" class="print"></div>
+
+<script type="module">
+import { SIZES as KS, DIFFS as KD } from './js/lib/kakuro-core.js';
+import { SIZES as FS, DIFFS as FD } from './js/lib/futoshiki-core.js';
+import { SIZES as RS, DIFFS as RD, OPS } from './js/lib/rechenquadrat-core.js';
+
+const KINDS = {
+  kakuro: { label: 'Kakuro', sizes: KS, diffs: KD, def: 8 },
+  futoshiki: { label: 'Futoshiki', sizes: FS, diffs: FD, def: 5 },
+  rechenquadrat: { label: 'Rechenquadrat', sizes: RS, diffs: RD, def: 5 },
+};
+// Welche Stufen gibt es bei welcher Größe?
+const allowed = (kind, size, diff) => diff !== 'schwer' || (kind === 'kakuro' ? size <= 10 : size >= 6);
+function fit(s) {
+  const k = KINDS[s.kind];
+  if (!k.sizes[s.size]) s.size = k.def;
+  if (!k.diffs[s.diff]) s.diff = 'mittel';
+  if (!allowed(s.kind, s.size, s.diff)) {
+    // lieber die Größe anpassen als die Stufe
+    const alt = Object.keys(k.sizes).map(Number).find(n => allowed(s.kind, n, s.diff) && (s.kind === 'kakuro' ? n <= s.size : n >= s.size));
+    if (alt) s.size = alt; else s.diff = 'mittel';
+  }
+  return s;
+}
+
+const STORE = 'zahlenraetsel-druck-v1';
+const $ = q => document.querySelector(q);
+const esc = t => String(t).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+let state;
+try { state = JSON.parse(localStorage.getItem(STORE)); } catch (e) { state = null; }
+const valid = s => s && Array.isArray(s.slots) && s.slots.length === 4 && s.slots.every(x => KINDS[x.kind]);
+if (!valid(state)) state = {
+  title: '', withRules: true, withSol: true,
+  slots: [['kakuro', 8, 'leicht'], ['kakuro', 10, 'mittel'], ['futoshiki', 5, 'mittel'], ['rechenquadrat', 6, 'mittel']].map(([kind, size, diff]) => ({ kind, size, diff, puzzle: null })),
+};
+state.slots.forEach(fit);
+const save = () => { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) { /* voll oder gesperrt */ } };
+
+/* ---------- Erzeugen: im Worker, sonst direkt ---------- */
+let worker = null, seq = 0;
+const pending = new Map();
+function getWorker() {
+  if (worker === false) return null;
+  if (!worker) {
+    try {
+      worker = new Worker(new URL('./js/lib/zahlenraetsel-worker.js', import.meta.url), { type: 'module' });
+      worker.onmessage = e => { const r = pending.get(e.data.id); if (r) { pending.delete(e.data.id); r(e.data); } };
+      worker.onerror = () => { worker = false; const all = [...pending.values()]; pending.clear(); all.forEach(r => r({ error: 'worker' })); };
+    } catch (e) { worker = false; }
+  }
+  return worker || null;
+}
+async function make(kind, size, diff) {
+  const wk = getWorker();
+  let res = wk ? await new Promise(r => { const id = ++seq; pending.set(id, r); wk.postMessage({ id, kind, size, diff }); }) : null;
+  if (!res || res.error) {
+    await new Promise(r => setTimeout(r, 20));
+    const mod = await import(`./js/lib/${kind}-core.js`);
+    res = { puzzle: mod.generate(size, diff) };
+  }
+  return res.puzzle;
+}
+
+/* ---------- Darstellung als SVG ---------- */
+const FONT = 'font-family="Helvetica,Arial,sans-serif"';
+const CENTER = `text-anchor="middle" dominant-baseline="central" ${FONT}`;
+const svgOpen = (W, H) => {
+  const s = Math.max(W, H), pad = .06;   // quadratische Fläche, Inhalt mittig
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${(W - s) / 2 - pad} ${(H - s) / 2 - pad} ${s + 2 * pad} ${s + 2 * pad}">`;
+};
+const num = (x, y, d, given) => `<text x="${x}" y="${y}" font-size="${given ? .62 : .56}" ${given ? 'font-weight="bold"' : 'fill="#666"'} ${CENTER}>${d}</text>`;
+
+function kakuroSVG(p, solution) {
+  const { w, h } = p;
+  let out = svgOpen(w, h);
+  const clues = new Map();
+  for (const r of p.runs) { const e = clues.get(r.clue) || {}; e[r.dir] = r.sum; clues.set(r.clue, e); }
+  for (let i = 0; i < w * h; i++) {
+    const r = Math.floor(i / w), c = i % w;
+    if (p.white[i]) {
+      out += `<rect x="${c}" y="${r}" width="1" height="1" fill="#fff"/>`;
+      if (solution) out += num(c + .5, r + .54, p.solution[i], false).replace('fill="#666"', 'fill="#333"');
+      continue;
+    }
+    out += `<rect x="${c}" y="${r}" width="1" height="1" fill="#c9c9c9"/>`;
+    const e = clues.get(i);
+    if (!e) continue;
+    out += `<line x1="${c}" y1="${r}" x2="${c + 1}" y2="${r + 1}" stroke="#000" stroke-width=".025"/>`;
+    if (e.a) out += `<text x="${c + .7}" y="${r + .33}" font-size=".32" ${CENTER}>${e.a}</text>`;
+    if (e.d) out += `<text x="${c + .3}" y="${r + .72}" font-size=".32" ${CENTER}>${e.d}</text>`;
+  }
+  let d = '';
+  for (let k = 0; k <= h; k++) d += `M0 ${k}H${w}`;
+  for (let k = 0; k <= w; k++) d += `M${k} 0V${h}`;
+  return out + `<path d="${d}" stroke="#000" stroke-width=".03" fill="none"/><rect x="0" y="0" width="${w}" height="${h}" fill="none" stroke="#000" stroke-width=".07"/></svg>`;
+}
+
+function futoshikiSVG(p, solution) {
+  const n = p.n, g = .6, step = 1 + g, T = n + (n - 1) * g;
+  const X = i => (i % n) * step, Y = i => Math.floor(i / n) * step;
+  let out = svgOpen(T, T);
+  for (let i = 0; i < n * n; i++) {
+    out += `<rect x="${X(i)}" y="${Y(i)}" width="1" height="1" fill="#fff" stroke="#000" stroke-width=".05"/>`;
+    if (p.grid[i]) out += num(X(i) + .5, Y(i) + .54, p.grid[i], true);
+    else if (solution) out += num(X(i) + .5, Y(i) + .54, p.solution[i], false);
+  }
+  const s = .17;
+  let d = '';
+  for (const [a, b] of p.rels) {
+    const lo = Math.min(a, b), hi = Math.max(a, b);
+    if (hi - lo === 1) {   // waagerecht; Spitze zeigt zur kleineren Zahl (a)
+      const cx = X(lo) + 1 + g / 2, cy = Y(lo) + .5, k = a === lo ? 1 : -1;   // k=1: '<'
+      d += `M${cx + k * s} ${cy - s}L${cx - k * s} ${cy}L${cx + k * s} ${cy + s}`;
+    } else {               // senkrecht
+      const cx = X(lo) + .5, cy = Y(lo) + 1 + g / 2, k = a === lo ? 1 : -1;   // k=1: '∧'
+      d += `M${cx - s} ${cy + k * s}L${cx} ${cy - k * s}L${cx + s} ${cy + k * s}`;
+    }
+  }
+  return out + `<path d="${d}" fill="none" stroke="#000" stroke-width=".07" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+}
+
+function rechenquadratSVG(p, solution) {
+  const n = p.n, owner = new Array(n * n);
+  p.cages.forEach((c, k) => c.cells.forEach(i => { owner[i] = k; }));
+  let out = svgOpen(n, n) + `<rect x="0" y="0" width="${n}" height="${n}" fill="#fff"/>`;
+  let thin = '', thick = '';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+    const i = r * n + c;
+    if (c < n - 1) (owner[i] === owner[i + 1] ? (x => { thin += x; }) : (x => { thick += x; }))(`M${c + 1} ${r}V${r + 1}`);
+    if (r < n - 1) (owner[i] === owner[i + n] ? (x => { thin += x; }) : (x => { thick += x; }))(`M${c} ${r + 1}H${c + 1}`);
+  }
+  out += `<path d="${thin}" stroke="#999" stroke-width=".02" fill="none"/><path d="${thick}" stroke="#000" stroke-width=".07" stroke-linecap="square" fill="none"/>`;
+  out += `<rect x="0" y="0" width="${n}" height="${n}" fill="none" stroke="#000" stroke-width=".1"/>`;
+  for (const c of p.cages) {
+    const i = Math.min(...c.cells);
+    out += `<text x="${i % n + .08}" y="${Math.floor(i / n) + .27}" font-size=".26" ${FONT}>${c.value}${OPS[c.op]}</text>`;
+  }
+  if (solution) for (let i = 0; i < n * n; i++) out += num(i % n + .5, Math.floor(i / n) + .6, p.solution[i], false).replace('fill="#666"', 'fill="#333"');
+  return out + '</svg>';
+}
+const SVG = { kakuro: kakuroSVG, futoshiki: futoshikiSVG, rechenquadrat: rechenquadratSVG };
+const draw = (s, solution = false) => (s.puzzle ? SVG[s.kind](s.puzzle, solution) : null);
+const labelOf = s => `${KINDS[s.kind].label} · ${KINDS[s.kind].sizes[s.size].label} · ${KINDS[s.kind].diffs[s.diff].label}`;
+
+/* ---------- Oberfläche ---------- */
+const opts = (obj, sel, ok = () => true) => Object.entries(obj).map(([k, v]) => `<option value="${k}"${String(k) === String(sel) ? ' selected' : ''}${ok(k) ? '' : ' disabled'}>${v.label}</option>`).join('');
+const slotsEl = $('#slots');
+$('#allKind').innerHTML = '<option value="">– Art –</option>' + opts(KINDS, '');
+$('#allDiff').innerHTML = '<option value="">– Schwierigkeit –</option>' + opts(KD, '');
+$('#title').value = state.title || ''; $('#title').oninput = e => { state.title = e.target.value; save(); };
+for (const key of ['withSol', 'withRules']) { $('#' + key).checked = !!state[key]; $('#' + key).onchange = e => { state[key] = e.target.checked; save(); }; }
+
+function headHTML(s) {
+  const k = KINDS[s.kind];
+  return `<select class="kind" aria-label="Art">${opts(KINDS, s.kind)}</select>
+    <select class="size" aria-label="Größe">${opts(k.sizes, s.size)}</select>
+    <select class="diff" aria-label="Schwierigkeit">${opts(k.diffs, s.diff, d => allowed(s.kind, s.size, d))}</select>`;
+}
+function renderSlots() {
+  slotsEl.innerHTML = state.slots.map((s, n) => `
+    <section class="card" data-n="${n}">
+      <div class="card-head"><strong>Rätsel ${n + 1}</strong><span class="sel">${headHTML(s)}</span><button class="gen">Neu</button></div>
+      <div class="board"></div>
+      <div class="status"></div>
+    </section>`).join('');
+  state.slots.forEach((_, n) => refresh(n));
+}
+const card = n => slotsEl.querySelector(`.card[data-n="${n}"]`);
+function refresh(n) {
+  const s = state.slots[n], c = card(n), st = c.querySelector('.status');
+  c.querySelector('.sel').innerHTML = headHTML(s);
+  c.querySelector('.board').innerHTML = draw(s) || '';
+  st.className = s.puzzle ? 'status ok' : 'status';
+  st.textContent = s.puzzle ? `${labelOf(s)} · eindeutig lösbar` + (s.puzzle.fallback ? ' · Stufe nicht genau getroffen, „Neu“ versuchen' : '') : '–';
+}
+
+const busy = new Set();
+async function generateSlot(n) {
+  if (busy.has(n)) return;
+  busy.add(n);
+  const s = state.slots[n], want = [s.kind, s.size, s.diff].join();
+  const c = card(n);
+  c.querySelector('.board').classList.add('busy'); c.querySelector('.gen').disabled = true;
+  c.querySelector('.status').className = 'status';
+  c.querySelector('.status').textContent = 'erzeuge …';
+  const p = await make(s.kind, s.size, s.diff);
+  busy.delete(n);
+  const now = [s.kind, s.size, s.diff].join();
+  if (now === want) s.puzzle = p;
+  save();
+  const cur = card(n);
+  if (cur) { cur.querySelector('.board').classList.remove('busy'); cur.querySelector('.gen').disabled = false; }
+  if (now !== want) generateSlot(n); else if (cur) refresh(n);
+}
+const generateAll = async () => { for (let n = 0; n < 4; n++) await generateSlot(n); };
+
+slotsEl.addEventListener('change', e => {
+  const c = e.target.closest('.card'); if (!c) return;
+  const n = +c.dataset.n, s = state.slots[n];
+  if (e.target.classList.contains('kind')) { s.kind = e.target.value; s.size = KINDS[s.kind].def; }
+  if (e.target.classList.contains('size')) s.size = +e.target.value;
+  if (e.target.classList.contains('diff')) s.diff = e.target.value;
+  fit(s); s.puzzle = null; save();
+  c.querySelector('.sel').innerHTML = headHTML(s);
+  generateSlot(n);
+});
+slotsEl.addEventListener('click', e => { if (e.target.classList.contains('gen')) generateSlot(+e.target.closest('.card').dataset.n); });
+$('#allKind').onchange = e => {
+  if (!e.target.value) return;
+  state.slots.forEach(s => { s.kind = e.target.value; s.size = KINDS[s.kind].def; fit(s); s.puzzle = null; });
+  e.target.value = ''; renderSlots(); save(); generateAll();
+};
+$('#allDiff').onchange = e => {
+  if (!e.target.value) return;
+  state.slots.forEach(s => { s.diff = e.target.value; fit(s); s.puzzle = null; });
+  e.target.value = ''; renderSlots(); save(); generateAll();
+};
+$('#genAll').onclick = generateAll;
+
+/* ---------- Druck ---------- */
+const RULES = {
+  kakuro: '<b>Kakuro:</b> In jedes weiße Feld kommt eine Ziffer von 1 bis 9. Die Ziffern eines waagerechten Abschnitts ergeben die Zahl oben rechts im grauen Feld links davon, die eines senkrechten Abschnitts die Zahl unten links im grauen Feld darüber. In einem Abschnitt kommt keine Ziffer doppelt vor.',
+  futoshiki: '<b>Futoshiki:</b> Jede Zeile und Spalte enthält die Ziffern 1 bis zur Seitenlänge (bei 5 × 5 also 1 bis 5) je einmal. Die Zeichen zwischen zwei Feldern zeigen mit der Spitze auf die kleinere Zahl.',
+  rechenquadrat: '<b>Rechenquadrat:</b> Jede Zeile und Spalte enthält die Ziffern 1 bis zur Seitenlänge je einmal. Die Ziffern eines dick umrandeten Käfigs ergeben mit der Rechenart (+ − × :) das Ergebnis; bei − und : rechnet man mit der größeren Zahl zuerst. In einem Käfig darf sich eine Ziffer wiederholen, wenn sie nicht in derselben Zeile oder Spalte steht.',
+};
+const none = t => `<div class="none">${t}</div>`;
+function buildPrint() {
+  const title = esc(state.title || ''), kinds = [...new Set(state.slots.map(s => s.kind))];
+  let html = `<div class="sheet"><div class="sheet-title">${title}</div><div class="sheet-grid">` +
+    state.slots.map((s, n) => `<div class="ps"><div class="ps-label"><span>Rätsel ${n + 1}</span><span>${labelOf(s)}</span></div>${draw(s) || none('kein Rätsel')}</div>`).join('') +
+    '</div>' + (state.withRules ? `<div class="rules">${kinds.map(k => `<p>${RULES[k]}</p>`).join('')}</div>` : '') + '</div>';
+  if (state.withSol) {
+    html += `<div class="sheet"><div class="sheet-title">Lösungen${title ? ' – ' + title : ''}</div><div class="sheet-grid">` +
+      state.slots.map((s, n) => `<div class="ps"><div class="ps-label"><span>Lösung ${n + 1}</span><span>${labelOf(s)}</span></div>${draw(s, true) || none('kein Rätsel')}</div>`).join('') +
+      '</div></div>';
+  }
+  $('#printArea').innerHTML = html;
+}
+window.addEventListener('beforeprint', buildPrint);
+$('#printBtn').onclick = () => { buildPrint(); window.print(); };
+
+renderSlots();
+(async () => { for (let n = 0; n < 4; n++) if (!state.slots[n].puzzle) await generateSlot(n); })();
+</script>
+</body>
+</html>

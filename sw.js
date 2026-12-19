@@ -1,8 +1,8 @@
 // Service Worker: legt alle Dateien beim Installieren in den Cache und liefert sie offline aus.
 // Nach Änderungen an der App VERSION hochzählen, damit Geräte die neue Fassung laden.
-const VERSION = 'spielekiste-1.9.0';
+const VERSION = 'spielekiste-1.10.0';
 const FILES = [
-  './', 'index.html', 'druck.html', 'kreuzwort.html', 'strassen.html', 'samurai.html', 'manifest.webmanifest', 'css/style.css',
+  './', 'index.html', 'druck.html', 'kreuzwort.html', 'strassen.html', 'samurai.html', 'zahlenraetsel.html', 'manifest.webmanifest', 'css/style.css',
   'js/app.js', 'js/storage.js', 'js/lib/util.js', 'js/lib/sudoku-core.js', 'js/lib/cards.js',
   'js/games/index.js', 'js/games/sudoku.js', 'js/games/minesweeper.js', 'js/games/g2048.js',
   'js/games/solitaire.js', 'js/games/freecell.js', 'js/games/connect4.js', 'js/games/reversi.js',
@@ -12,6 +12,7 @@ const FILES = [
   'js/games/quiz.js', 'js/lib/quiz-questions.js',
   'js/lib/crossword-core.js', 'js/lib/crossword-words.js', 'js/lib/crossword-worker.js',
   'js/lib/strassen-core.js', 'js/lib/strassen-worker.js', 'js/lib/killer-core.js', 'js/lib/sudoku-worker.js', 'js/lib/samurai-core.js',
+  'js/lib/latin.js', 'js/lib/futoshiki-core.js', 'js/lib/rechenquadrat-core.js', 'js/lib/kakuro-core.js', 'js/lib/zahlenraetsel-worker.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'
 ];
 
