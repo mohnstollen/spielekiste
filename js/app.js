@@ -3,7 +3,7 @@ import GAMES from './games/index.js';
 import { today, hashSeed } from './lib/util.js';
 import * as Sync from './sync.js';
 
-const APP_VERSION = '1.6.0';
+const APP_VERSION = '1.11.0';
 const $ = (s, el = document) => el.querySelector(s);
 const view = $('#view'), titleEl = $('#title'), backBtn = $('#back'), slot = $('#slot');
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -303,7 +303,11 @@ function homeView() {
     <nav class="menu">
       <a href="#/bestenliste">🏆 Bestenlisten</a>
       <a href="#/statistik">📊 Meine Statistik</a>
-      <a href="druck.html">🖨️ Sudokus zum Ausdrucken</a>
+      <a href="druck.html">🖨️ Sudokus zum Ausdrucken (auch X und Killer)</a>
+      <a href="samurai.html">⛩️ Samurai-Sudoku zum Ausdrucken</a>
+      <a href="zahlenraetsel.html">➗ Kakuro, Futoshiki & Rechenquadrat zum Ausdrucken</a>
+      <a href="strassen.html">🛣️ Zahlenstraßen zum Ausdrucken</a>
+      <a href="kreuzwort.html">✏️ Kreuzworträtsel zum Ausdrucken</a>
       <a href="#/einstellungen">⚙️ Profile & Einstellungen</a>
       ${installPrompt ? '<button id="install">📲 Als App installieren</button>' : ''}
     </nav>`;

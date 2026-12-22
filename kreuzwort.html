@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kreuzworträtsel zum Ausdrucken</title>
+<link rel="icon" href="icons/icon-192.png">
+<style>
+  :root {
+    --bg: #f4f2ee; --card: #fff; --ink: #1d1d1f; --muted: #6b6b70;
+    --line: #c9c6bf; --accent: #2f5d8a; --accent-2: #e8eef5; --error: #c0392b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  .screen { max-width: 1100px; margin: 0 auto; padding: 24px 16px 8px; }
+  .applink { display: inline-block; margin-bottom: 10px; color: var(--accent); text-decoration: none; font-size: .92rem; }
+  header h1 { margin: 0 0 4px; font-size: 1.6rem; }
+  header p { margin: 0 0 18px; color: var(--muted); }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; background: var(--card); padding: 12px 16px; border-radius: 10px; border: 1px solid var(--line); margin-bottom: 10px; }
+  .toolbar .grow { flex: 1; }
+  label { font-size: .92rem; display: inline-flex; gap: 6px; align-items: center; }
+  select, input, button { font: inherit; font-size: .92rem; }
+  select, input[type=text], input[type=number] { padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+  input[type=number] { width: 6.5em; }
+  button { padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
+  button:hover { background: var(--accent-2); }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+  button.primary:hover { background: #244a6f; }
+  button:disabled { opacity: .5; cursor: wait; }
+  #status { font-size: .9rem; color: var(--muted); min-height: 1.4em; margin: 6px 2px 14px; }
+  #status.bad { color: var(--error); }
+  .hint { color: var(--muted); font-size: .88rem; line-height: 1.5; margin: 0 0 18px; }
+  .hint a { color: var(--accent); }
+
+  /* ---------- Blätter: auf dem Bildschirm als Vorschau, beim Drucken pur ---------- */
+  #pages { padding: 0 16px 48px; display: flex; flex-direction: column; align-items: center; gap: 18px; }
+  .paper { background: #fff; width: 210mm; height: 297mm; padding: 10mm; box-shadow: 0 2px 10px rgba(0,0,0,.15); flex: none; }
+  #pages.busy .paper { opacity: .4; }
+  .sheet { width: 190mm; height: 277mm; display: flex; flex-direction: column; overflow: hidden;
+    font-family: Helvetica, Arial, sans-serif; color: #000; }
+  .sh-head { display: flex; justify-content: space-between; align-items: baseline; border-bottom: .3mm solid #000; padding-bottom: 1.5mm; margin-bottom: 4mm; }
+  .sh-head b { font-size: 16pt; }
+  .sh-head span { font-size: 9pt; color: #333; }
+  .sh-grid { display: flex; justify-content: center; }
+  .sh-grid svg { display: block; }
+  .sol-word { display: flex; justify-content: center; align-items: center; gap: 0; margin-top: 3.5mm; font-size: 9pt; }
+  .sol-word .lab { margin-right: 3mm; }
+  .sol-word .box { width: 7mm; height: 7mm; border: .25mm solid #000; margin-left: -.25mm; position: relative; font-size: 13pt; display: flex; align-items: center; justify-content: center; }
+  .sol-word .box i { position: absolute; right: .5mm; bottom: .2mm; font-size: 5.5pt; font-style: normal; color: #333; }
+  .clues { flex: 1; min-height: 0; margin-top: 4mm; columns: 3; column-gap: 6mm; font-size: 9.5pt; line-height: 1.28; }
+  .clues h3 { font-size: 10pt; margin: 0 0 1mm; break-after: avoid; }
+  .clues h3:not(:first-child) { margin-top: 2.5mm; }
+  .clues p { margin: 0 0 .5mm; padding-left: 5.5mm; text-indent: -5.5mm; break-inside: avoid; }
+  .clues p b { display: inline-block; width: 5.5mm; text-indent: 0; }
+  .clues p small { color: #555; font-size: 85%; }
+  .foot { font-size: 6.5pt; color: #666; margin-top: 2mm; display: flex; justify-content: space-between; }
+  .sols { flex: 1; display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 8mm 6mm; }
+  .sols.one { grid-template-columns: 1fr; }
+  .sols figure { margin: 0; display: flex; flex-direction: column; align-items: center; }
+  .sols figcaption { font-size: 9pt; margin-bottom: 1.5mm; }
+  .sols .sw { font-size: 9pt; margin-top: 1.5mm; }
+  .none { padding: 20mm; text-align: center; color: #777; font-size: 11pt; }
+
+  @page { size: A4 portrait; margin: 10mm; }
+  @media print {
+    body { background: #fff; }
+    .screen { display: none; }
+    #pages { display: block; padding: 0; }
+    .paper { width: auto; height: auto; padding: 0; box-shadow: none; zoom: 1 !important; break-after: page; page-break-after: always; }
+    .paper:last-child { break-after: auto; page-break-after: auto; }
+  }
+</style>
+</head>
+<body>
+<div class="screen">
+  <header>
+    <a class="applink" href="./">‹ Zur Spielekiste</a>
+    <h1>Kreuzworträtsel zum Ausdrucken</h1>
+    <p>Rechteckige Kreuzworträtsel mit Hinweisliste – ein Rätsel pro A4-Blatt, Lösung auf Wunsch extra.</p>
+  </header>
+
+  <div class="toolbar">
+    <label>Größe
+      <select id="size">
+        <option value="11x11">Klein 11 × 11</option>
+        <option value="12x12">Mittel 12 × 12</option>
+        <option value="13x13">Groß 13 × 13</option>
+        <option value="11x15">Hoch 11 × 15</option>
+      </select>
+    </label>
+    <label>Schwierigkeit
+      <select id="level">
+        <option value="leicht">Leicht – geläufige Wörter</option>
+        <option value="mittel">Mittel</option>
+        <option value="schwer">Schwer – auch seltene Wörter</option>
+      </select>
+    </label>
+    <label>Rätsel Nr. <input type="number" id="nr" min="1" max="999999"></label>
+    <button id="newBtn">Neues Rätsel</button>
+    <label>Blätter
+      <select id="count"><option>1</option><option>2</option><option>3</option><option>4</option><option>6</option><option>8</option></select>
+    </label>
+  </div>
+  <div class="toolbar">
+    <label>Umlaute
+      <select id="umlauts"><option value="0">AE OE UE (Rätselbrauch)</option><option value="1">Ä Ö Ü in einem Feld</option></select>
+    </label>
+    <label>Sperrfelder
+      <select id="blk"><option value="#000">schwarz</option><option value="#9a9a9a">grau (spart Toner)</option><option value="#d6d6d6">hellgrau</option></select>
+    </label>
+    <label><input type="checkbox" id="lens"> Wortlänge angeben</label>
+    <label><input type="checkbox" id="solw"> Lösungswort</label>
+    <label><input type="checkbox" id="withSol"> Lösungsseite</label>
+    <span class="grow"></span>
+    <label>Überschrift <input type="text" id="title" placeholder="Kreuzworträtsel" size="16"></label>
+    <button id="printBtn" class="primary">Drucken</button>
+  </div>
+  <div id="status"></div>
+  <p class="hint">
+    <b>Rätselnummer:</b> Dieselbe Nummer mit denselben Einstellungen ergibt immer dasselbe Rätsel – so lässt sich die Lösung
+    auch später noch drucken. Bei mehreren Blättern bekommen die Rätsel fortlaufende Nummern.
+    <b>Drucken:</b> Im Druckdialog „A4“ und Skalierung „100 %“ bzw. „Standard“ wählen, Kopf- und Fußzeilen ausschalten.<br>
+    Wortdaten: <a href="https://raetsel-zum-ausdrucken.de/daten/">raetsel-zum-ausdrucken.de</a>, Synonyme © <a href="https://www.openthesaurus.de">OpenThesaurus</a>-Mitwirkende,
+    Geläufigkeit aus wordfreq – Lizenz <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.de">CC BY-SA 4.0</a>.
+    Die Hinweise sind Synonyme und manchmal etwas schief – das gehört bei erzeugten Rätseln leider dazu.
+  </p>
+</div>
+
+<div id="pages"></div>
+
+<script type="module">
+import { LEVELS } from './js/lib/crossword-core.js';
+import { SOURCE } from './js/lib/crossword-words.js';
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const STORE = 'spielekiste-kreuzwort';
+const ctl = { size: $('#size'), level: $('#level'), nr: $('#nr'), count: $('#count'), umlauts: $('#umlauts'), blk: $('#blk'),
+  lens: $('#lens'), solw: $('#solw'), withSol: $('#withSol'), title: $('#title') };
+
+// ---------- Einstellungen merken ----------
+function settings() {
+  const [w, h] = ctl.size.value.split('x').map(Number);
+  return { w, h, size: ctl.size.value, level: ctl.level.value, nr: Math.max(1, parseInt(ctl.nr.value, 10) || 1),
+    count: +ctl.count.value, umlauts: ctl.umlauts.value === '1', blk: ctl.blk.value, lens: ctl.lens.checked,
+    solw: ctl.solw.checked, withSol: ctl.withSol.checked, title: ctl.title.value.trim() };
+}
+function load() {
+  let s = {};
+  try { s = JSON.parse(localStorage.getItem(STORE)) || {}; } catch (e) { /* egal */ }
+  ctl.size.value = s.size || '12x12'; ctl.level.value = s.level || 'mittel';
+  ctl.nr.value = s.nr || randomNr(); ctl.count.value = String(s.count || 1);
+  ctl.umlauts.value = s.umlauts ? '1' : '0'; ctl.blk.value = s.blk || '#9a9a9a';
+  ctl.lens.checked = s.lens ?? true; ctl.solw.checked = s.solw ?? true; ctl.withSol.checked = s.withSol ?? true;
+  ctl.title.value = s.title || '';
+}
+function store() { try { localStorage.setItem(STORE, JSON.stringify(settings())); } catch (e) { /* egal */ } }
+function randomNr() { return 1 + Math.floor(Math.random() * 99999); }
+
+// ---------- Erzeugen (im Worker, sonst direkt) ----------
+let worker = null, seq = 0;
+const pending = new Map();
+function getWorker() {
+  if (worker === false) return null;
+  if (!worker) {
+    try {
+      worker = new Worker(new URL('./js/lib/crossword-worker.js', import.meta.url), { type: 'module' });
+      worker.onmessage = e => { const r = pending.get(e.data.id); if (r) { pending.delete(e.data.id); r(e.data); } };
+      worker.onerror = () => { worker = false; const all = [...pending.values()]; pending.clear(); all.forEach(r => r({ error: 'worker' })); };
+    } catch (e) { worker = false; }
+  }
+  return worker || null;
+}
+async function local(msg) {
+  const [{ WORDS }, core] = await Promise.all([import('./js/lib/crossword-words.js'), import('./js/lib/crossword-core.js')]);
+  return { puzzle: core.generate(core.preparePool(WORDS, msg), msg) };
+}
+const cache = new Map();
+async function make(opts) {
+  const k = JSON.stringify(opts);
+  if (cache.has(k)) return cache.get(k);
+  const wk = getWorker();
+  let res = wk ? await new Promise(r => { const id = ++seq; pending.set(id, r); wk.postMessage({ id, ...opts }); }) : null;
+  if (!res || res.error) res = await local(opts);
+  cache.set(k, res.puzzle);
+  return res.puzzle;
+}
+
+// ---------- Darstellung ----------
+function gridSVG(p, s, cellMm, { solution = false } = {}) {
+  const { w, h, grid } = p;
+  const nums = new Map(p.entries.map(e => [e.r * w + e.c, e.num]));
+  const solIdx = new Map((s.solw && p.solution ? p.solution.cells : []).map((idx, i) => [idx, i + 1]));
+  let out = `<svg xmlns="http://www.w3.org/2000/svg" width="${w * cellMm}mm" height="${h * cellMm}mm" viewBox="-0.03 -0.03 ${w + .06} ${h + .06}">`;
+  out += `<rect x="0" y="0" width="${w}" height="${h}" fill="#fff"/>`;
+  for (let i = 0; i < w * h; i++) {
+    const r = Math.floor(i / w), c = i % w, ch = grid[i];
+    if (ch === null) { out += `<rect x="${c}" y="${r}" width="1" height="1" fill="${s.blk}"/>`; continue; }
+    if (solIdx.has(i)) {
+      out += `<circle cx="${c + .57}" cy="${r + .58}" r=".33" fill="none" stroke="#000" stroke-width=".03"/>`;
+      out += `<text x="${c + .96}" y="${r + .96}" font-size=".2" text-anchor="end" font-family="Helvetica,Arial,sans-serif">${solIdx.get(i)}</text>`;
+    }
+    if (nums.has(i)) out += `<text x="${c + .06}" y="${r + .27}" font-size=".26" font-family="Helvetica,Arial,sans-serif">${nums.get(i)}</text>`;
+    if (solution) out += `<text x="${c + .55}" y="${r + .78}" font-size="${ch.length > 1 ? .46 : .62}" text-anchor="middle" font-family="Helvetica,Arial,sans-serif">${ch}</text>`;
+  }
+  const lw = Math.max(.022, .2 / cellMm);   // ca. 0,2 mm Linienstärke
+  for (let r = 0; r <= h; r++) out += `<line x1="0" y1="${r}" x2="${w}" y2="${r}" stroke="#000" stroke-width="${lw}"/>`;
+  for (let c = 0; c <= w; c++) out += `<line x1="${c}" y1="0" x2="${c}" y2="${h}" stroke="#000" stroke-width="${lw}"/>`;
+  out += `<rect x="0" y="0" width="${w}" height="${h}" fill="none" stroke="#000" stroke-width="${lw * 2.5}"/>`;
+  return out + '</svg>';
+}
+
+function solWordHTML(p, s, filled) {
+  if (!s.solw || !p.solution) return '';
+  const letters = [...p.solution.word];
+  return `<div class="sol-word"><span class="lab">Lösungswort:</span>${letters.map((ch, i) =>
+    `<span class="box">${filled ? ch : ''}<i>${i + 1}</i></span>`).join('')}</div>`;
+}
+
+function puzzleSheet(p, s, nr) {
+  const across = p.entries.filter(e => e.dir === 'across'), down = p.entries.filter(e => e.dir === 'down');
+  const clue = e => `<p><b>${e.num}</b>${esc(e.clue)}${s.lens ? ` <small>(${e.len})</small>` : ''}</p>`;
+  return `<div class="paper"><div class="sheet" data-w="${p.w}" data-h="${p.h}">
+    <div class="sh-head"><b>${esc(s.title || 'Kreuzworträtsel')}</b><span>Nr. ${nr} · ${LEVELS[s.level].label} · ${p.w} × ${p.h}</span></div>
+    <div class="sh-grid"></div>
+    ${solWordHTML(p, s, false)}
+    <div class="clues"><h3>Waagerecht</h3>${across.map(clue).join('')}<h3>Senkrecht</h3>${down.map(clue).join('')}</div>
+    <div class="foot"><span>Wortdaten: raetsel-zum-ausdrucken.de, OpenThesaurus.de, wordfreq – CC BY-SA 4.0 (Stand ${SOURCE.date})</span><span>Spielekiste</span></div>
+  </div></div>`;
+}
+
+// Raster und Schrift so wählen, dass alles auf das Blatt passt
+function fitSheet(sheetEl, p, s) {
+  const gridEl = sheetEl.querySelector('.sh-grid'), clues = sheetEl.querySelector('.clues');
+  // groß anfangen (Kästchen bis 12 mm, Schrift 11 pt), dann erst die Schrift, dann das Raster verkleinern
+  let cell = Math.min(12, 186 / p.w, 175 / p.h), font = 11;
+  for (let k = 0; k < 80; k++) {
+    gridEl.innerHTML = gridSVG(p, s, cell);
+    clues.style.fontSize = font + 'pt';
+    if (clues.scrollHeight <= clues.clientHeight + 1 && clues.scrollWidth <= clues.clientWidth + 1) return;
+    if (font > 9.5) font -= .25; else if (cell > 7) cell -= .25; else if (font > 7.5) font -= .25; else return;
+  }
+}
+
+function solutionSheets(list, s) {
+  const per = list.length === 1 ? 1 : 4, sheets = [];
+  for (let i = 0; i < list.length; i += per) {
+    const part = list.slice(i, i + per);
+    sheets.push(`<div class="paper"><div class="sheet">
+      <div class="sh-head"><b>Lösungen${s.title ? ' – ' + esc(s.title) : ''}</b><span>${LEVELS[s.level].label} · ${part[0].p ? part[0].p.w + ' × ' + part[0].p.h : ''}</span></div>
+      <div class="sols ${per === 1 ? 'one' : ''}">${part.map(({ p, nr }) => {
+        if (!p) return `<figure><figcaption>Nr. ${nr}</figcaption><div class="none">kein Rätsel</div></figure>`;
+        const cell = per === 1 ? Math.min(10, 150 / p.w, 180 / p.h) : Math.min(85 / p.w, 105 / p.h);
+        return `<figure><figcaption>Nr. ${nr}</figcaption>${gridSVG(p, s, cell, { solution: true })}` +
+          (s.solw && p.solution ? `<div class="sw">Lösungswort: <b>${p.solution.word}</b></div>` : '') + '</figure>';
+      }).join('')}</div>
+      <div class="foot"><span>Wortdaten: raetsel-zum-ausdrucken.de, OpenThesaurus.de, wordfreq – CC BY-SA 4.0</span><span>Spielekiste</span></div>
+    </div></div>`);
+  }
+  return sheets.join('');
+}
+
+// Vorschau auf kleinen Bildschirmen verkleinern
+function scalePreview() {
+  const avail = Math.min(window.innerWidth - 32, 1100);
+  document.querySelectorAll('.paper').forEach(el => {
+    el.style.zoom = '';
+    const full = el.getBoundingClientRect().width;
+    if (full > avail) el.style.zoom = (avail / full).toFixed(3);
+  });
+}
+
+// ---------- Ablauf ----------
+let run = 0;
+async function render() {
+  store();
+  const s = settings(), my = ++run;
+  const pagesEl = $('#pages'), statusEl = $('#status');
+  pagesEl.classList.add('busy');
+  $('#printBtn').disabled = true;
+  statusEl.className = '';
+  const list = [];
+  for (let i = 0; i < s.count; i++) {
+    const nr = s.nr + i;
+    statusEl.textContent = s.count > 1 ? `Erzeuge Rätsel ${i + 1} von ${s.count} …` : 'Erzeuge Rätsel …';
+    const p = await make({ w: s.w, h: s.h, seed: nr, level: s.level, umlauts: s.umlauts, solutionWord: true });
+    if (my !== run) return;   // Einstellungen wurden inzwischen geändert
+    list.push({ p, nr });
+  }
+  let html = list.map(({ p, nr }) => p ? puzzleSheet(p, s, nr)
+    : `<div class="paper"><div class="sheet"><div class="none">Für Nr. ${nr} wurde kein Rätsel gefunden – bitte eine andere Nummer wählen.</div></div></div>`).join('');
+  if (s.withSol) html += solutionSheets(list, s);
+  pagesEl.style.visibility = 'hidden';
+  pagesEl.innerHTML = html;
+  [...pagesEl.querySelectorAll('.sheet[data-w]')].forEach((el, i) => fitSheet(el, list.filter(x => x.p)[i].p, s));
+  pagesEl.style.visibility = '';
+  pagesEl.classList.remove('busy');
+  scalePreview();
+  $('#printBtn').disabled = false;
+  const words = list.reduce((n, x) => n + (x.p ? x.p.entries.length : 0), 0);
+  const failed = list.filter(x => !x.p).length;
+  statusEl.className = failed ? 'bad' : '';
+  statusEl.textContent = failed ? `${failed} Rätsel konnten nicht erzeugt werden.`
+    : `${s.count === 1 ? 'Rätsel' : s.count + ' Rätsel'} fertig · ${words} Wörter${s.withSol ? ' · mit Lösungsseite' : ''}`;
+}
+
+load();
+for (const el of Object.values(ctl)) el.addEventListener('change', render);
+$('#newBtn').onclick = () => { ctl.nr.value = randomNr(); render(); };
+$('#printBtn').onclick = () => window.print();
+window.addEventListener('resize', scalePreview);
+render();
+</script>
+</body>
+</html>
