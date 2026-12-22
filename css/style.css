@@ -403,3 +403,9 @@ ol.cs-lessons { list-style: none; padding: 0; margin: 10px 0; display: grid; gap
 .qz-aud span { font-weight: 700; } .qz-aud b { font-size: .78rem; color: var(--muted); }
 .qz-tel { margin: 6px 0 0; font-style: italic; }
 .qz-fb { margin-top: 10px; }
+
+/* ---------- Familien-Abgleich ---------- */
+.chips.seg { margin-bottom: 8px; }
+.sync-line { margin: 10px 0; }
+.sync-msg.bad { color: var(--bad); }
+#sync .modal-input { margin: 6px 0; }

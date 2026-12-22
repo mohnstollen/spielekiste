@@ -72,6 +72,12 @@ z. B. `https://server/spiele/`, geht das auch, weil alle Pfade relativ sind.
 
 Danach in Chrome auf Android: Menü ⋮ → **„App installieren“** bzw. „Zum Startbildschirm hinzufügen“.
 
+## Familien-Abgleich
+
+Bestenlisten und Rätsel des Tages lassen sich mit der Familie teilen: Ein kleiner Python-Dienst auf einem Heimserver
+(z. B. Raspberry Pi) sammelt die Ergebnisse aller Geräte. Ergebnisse werden offline gesammelt und automatisch übertragen,
+sobald der Server erreichbar ist. Installation und HTTPS-Einrichtung: **[server/README.md](server/README.md)**.
+
 ## Daten
 
 - Gespeichert wird lokal im Browser (IndexedDB): Profile, laufende Spiele, Statistiken, Bestenlisten (Top 20 je Spiel und Stufe).
@@ -90,6 +96,8 @@ index.html, manifest.webmanifest, sw.js
 css/style.css
 js/app.js            Menü, Navigation, Profile, Bestenlisten, Statistik, Einstellungen
 js/storage.js        Speicher (IndexedDB, Rückfall localStorage)
+js/sync.js           Familien-Abgleich: Postausgang, automatischer Abgleich, Familien-Bestenliste
+server/              Abgleich-Dienst für den Heimserver (Python, SQLite) mit Anleitung
 js/lib/util.js       Stoppuhr, Wischgesten, Hilfsfunktionen
 js/lib/sudoku-core.js  Sudoku-Generator und Löser für klassisch und X-Sudoku (Spiel und Druckstudio)
 js/lib/killer-core.js  Killer-Sudoku: Käfige bilden, eindeutig machen (teilen) und erschweren (zusammenlegen), Löser, Bewertung

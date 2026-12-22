@@ -1,8 +1,9 @@
 import * as S from './storage.js';
 import GAMES from './games/index.js';
 import { today, hashSeed } from './lib/util.js';
+import * as Sync from './sync.js';
 
-const APP_VERSION = '1.6.0';
+const APP_VERSION = '1.11.0';
 const $ = (s, el = document) => el.querySelector(s);
 const view = $('#view'), titleEl = $('#title'), backBtn = $('#back'), slot = $('#slot');
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -114,6 +115,7 @@ function record(game, vid, result) {
     const idx = board.indexOf(entry);
     if (idx < 20) rank = idx + 1;
     S.set(boardKey(game.id, vid), board.slice(0, 20));
+    Sync.queue(Sync.scoreEvent(p.name, game.id, vid, entry));
   }
   S.set(statKey(p.id, game.id, vid), st);
   return { rank, personalBest, first, stats: st };
@@ -135,6 +137,24 @@ async function showResult(game, v, result, r) {
   else go(`#/spiel/${game.id}`);
 }
 
+// Alle bisherigen Bestenlisten-Einträge und Tagesergebnisse dieses Geräts (für den ersten Abgleich)
+function existingEvents() {
+  const ev = [];
+  for (const k of S.keys('board:')) {
+    const [, gid, vid] = k.split(':');
+    for (const e of S.get(k, [])) ev.push(Sync.scoreEvent(nameOf(e.pid, e.name), gid, vid, e));
+  }
+  for (const k of S.keys('daily:')) {
+    const day = k.slice(6), d = { key: day, index: 0, weekday: new Date(day + 'T12:00').getDay() };
+    for (const [gid, byP] of Object.entries(S.get(k, {}))) {
+      const g = G(gid);
+      if (!g || !g.daily) continue;
+      for (const [pid, r] of Object.entries(byP)) ev.push(Sync.dailyEvent(nameOf(pid, r.name), gid, g.daily.variant(d), day, r));
+    }
+  }
+  return ev;
+}
+
 /* ---------------- Rätsel des Tages ---------------- */
 const DAILY = GAMES.filter(g => g.daily);
 const dailyKey = d => `daily:${d.key}`;
@@ -151,6 +171,7 @@ function recordDaily(game, d, result) {
   all[game.id] = all[game.id] || {};
   all[game.id][p.id] = { name: p.name, value: result.won ? result.value : null, failed: !result.won, detail: result.detail || '', t: Date.now() };
   S.set(dailyKey(d), all);
+  Sync.queue(Sync.dailyEvent(p.name, game.id, game.daily.variant(d), d.key, all[game.id][p.id]));
   S.del(dsaveKey(p.id, game.id));
   if (result.won) {
     const st = streakOf(p.id);
@@ -195,16 +216,24 @@ function dailyView() {
     ${DAILY.map(g => {
       const mine = myDaily(d, g.id), sv = S.get(dsaveKey(p.id, g.id));
       const running = sv && sv.date === d.key;
-      const res = Object.entries(all[g.id] || {}).map(([pid, r]) => ({ pid, ...r }))
-        .sort((a, b) => (a.failed - b.failed) || (g.metric.better === 'low' ? a.value - b.value : b.value - a.value));
+      const res = Object.entries(all[g.id] || {}).map(([pid, r]) => ({ pid, ...r, name: nameOf(pid, r.name) }));
+      // Ergebnisse anderer Geräte der Familie (gleichnamige Profile dieses Geräts haben Vorrang)
+      const here = new Set(res.map(r => Sync.playerKey(r.name)));
+      for (const e of Sync.familyDaily(g.id, d.key)) {
+        if (here.has(Sync.playerKey(e.player))) continue;
+        here.add(Sync.playerKey(e.player));
+        res.push({ pid: null, name: e.player, value: e.value, failed: e.failed, family: true });
+      }
+      res.sort((a, b) => (a.failed - b.failed) || (g.metric.better === 'low' ? a.value - b.value : b.value - a.value));
       return `<section class="card daily-game">
         <div class="dg-head"><span class="dg-ico">${g.icon}</span><div><b>${g.name}</b><small>${g.daily.label(d)}</small></div>
           ${mine ? `<span class="dg-res ${mine.failed ? 'bad' : 'ok'}">${mine.failed ? '❌ nicht geschafft' : '✓ ' + fmtValue(g, mine.value)}</span>`
                  : `<button class="btn primary small" data-play="${g.id}">${running ? '▶ Weiter' : 'Spielen'}</button>`}</div>
-        ${res.length > 1 || (res.length && res[0].pid !== p.id) ? `<ol class="board mini">${res.map((r, i) => `<li class="${r.pid === p.id ? 'me' : ''}"><span class="rk">${r.failed ? '–' : i + 1}</span><span class="nm">${esc(nameOf(r.pid, r.name))}</span><span class="vl">${r.failed ? '❌' : fmtValue(g, r.value)}</span></li>`).join('')}</ol>` : ''}
+        ${res.length > 1 || (res.length && res[0].pid !== p.id) ? `<ol class="board mini">${res.map((r, i) => `<li class="${r.pid === p.id ? 'me' : ''}"><span class="rk">${r.failed ? '–' : i + 1}</span><span class="nm">${esc(r.name)}${r.family ? ' <small>👨‍👩‍👧</small>' : ''}</span><span class="vl">${r.failed ? '❌' : fmtValue(g, r.value)}</span></li>`).join('')}</ol>` : ''}
       </section>`;
     }).join('')}
     ${anyDone ? '<button class="btn wide" id="share">📤 Ergebnis teilen</button>' : ''}
+    ${syncLine()}
     <p class="muted small center">Jeden Tag um Mitternacht gibt es neue Rätsel. Sudoku wird im Lauf der Woche schwerer – sonntags Extrem.</p>`;
   view.querySelectorAll('[data-play]').forEach(b => b.onclick = () => go(`#/heute/${b.dataset.play}`));
   const sb = $('#share'); if (sb) sb.onclick = () => share(d);
@@ -250,7 +279,7 @@ function render() {
     case 'spiel': return setupView(parts[1]);
     case 'spielen': return playView(parts[1], parts[2]);
     case 'heute': return parts[1] ? dailyPlay(parts[1]) : dailyView();
-    case 'bestenliste': return boardsView(parts[1], parts[2]);
+    case 'bestenliste': return boardsView(parts[1], parts[2], parts[3] === 'familie');
     case 'statistik': return statsView();
     case 'einstellungen': return settingsView();
     default: return homeView();
@@ -388,24 +417,40 @@ function playView(gid, vid, daily = null) {
 }
 
 /* ---------------- Bestenlisten ---------------- */
-function boardsView(gid, vid) {
+function boardsView(gid, vid, family = false) {
   titleEl.textContent = 'Bestenlisten';
   const g = G(gid) || GAMES[0];
   const v = g.variants.find(x => x.id === vid) || g.variants[0];
-  const me = profile().id;
-  const board = S.get(boardKey(g.id, v.id), []);
+  const p = profile(), synced = !!Sync.config();
+  if (!synced) family = false;
+  const sort = l => l.sort((a, b) => g.metric.better === 'low' ? a.value - b.value : b.value - a.value);
+  // Einheitliche Einträge: {name, value, detail, date, me}
+  const board = family
+    ? sort(Sync.familyScores(g.id, v.id).map(e => ({ name: e.player, value: e.value, detail: e.detail, date: e.date, me: Sync.playerKey(e.player) === Sync.playerKey(p.name) }))).slice(0, 20)
+    : S.get(boardKey(g.id, v.id), []).map(e => ({ name: nameOf(e.pid, e.name), value: e.value, detail: e.detail, date: e.date, me: e.pid === p.id }));
+  const suffix = family ? '/familie' : '';
   view.innerHTML = `
-    <div class="chips">${GAMES.map(x => `<button class="chip ${x === g ? 'on' : ''}" data-go="#/bestenliste/${x.id}">${x.icon} ${x.name}</button>`).join('')}</div>
-    <div class="chips sub">${g.variants.map(x => `<button class="chip ${x === v ? 'on' : ''}" data-go="#/bestenliste/${g.id}/${x.id}">${x.label}</button>`).join('')}</div>
+    ${synced ? `<div class="chips sub seg"><button class="chip ${family ? '' : 'on'}" data-go="#/bestenliste/${g.id}/${v.id}">📱 Dieses Gerät</button><button class="chip ${family ? 'on' : ''}" data-go="#/bestenliste/${g.id}/${v.id}/familie">👨‍👩‍👧 Familie</button></div>` : ''}
+    <div class="chips">${GAMES.map(x => `<button class="chip ${x === g ? 'on' : ''}" data-go="#/bestenliste/${x.id}/${x.variants[0].id}${suffix}">${x.icon} ${x.name}</button>`).join('')}</div>
+    <div class="chips sub">${g.variants.map(x => `<button class="chip ${x === v ? 'on' : ''}" data-go="#/bestenliste/${g.id}/${x.id}${suffix}">${x.label}</button>`).join('')}</div>
     <p class="muted small">Gewertet nach: ${g.metric.label}${g.metric.better === 'low' ? ' (weniger ist besser)' : ''}</p>
     ${board.length ? `<ol class="board">${board.map((e, i) => `
-      <li class="${e.pid === me ? 'me' : ''}">
+      <li class="${e.me ? 'me' : ''}">
         <span class="rk">${i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</span>
-        <span class="nm">${esc(nameOf(e.pid, e.name))}<small>${fmtDate(e.date)}${e.detail ? ' · ' + esc(e.detail) : ''}</small></span>
+        <span class="nm">${esc(e.name)}<small>${e.date ? fmtDate(e.date) : ''}${e.detail ? ' · ' + esc(e.detail) : ''}</small></span>
         <span class="vl">${fmtValue(g, e.value)}</span></li>`).join('')}</ol>`
       : `<p class="empty">Noch keine Einträge – Zeit für eine Runde!</p>`}
+    ${family ? syncLine() : ''}
     <a class="btn primary wide" href="#/spiel/${g.id}">${g.icon} ${g.name} spielen</a>`;
   view.querySelectorAll('[data-go]').forEach(b => b.onclick = () => location.replace(b.dataset.go));
+}
+
+// Kurze Statuszeile zum Familien-Abgleich
+function syncLine() {
+  if (!Sync.config()) return '';
+  const st = Sync.state(), n = Sync.pending();
+  const txt = st.error ? `⚠️ ${esc(st.error)}` : st.last ? `abgeglichen ${ago(st.last)}` : 'noch nicht abgeglichen';
+  return `<p class="muted small center sync-line">👨‍👩‍👧 Familie: ${txt}${n ? ` · ${n} noch nicht übertragen` : ''}</p>`;
 }
 
 /* ---------------- Statistik ---------------- */
@@ -430,6 +475,22 @@ function statsView() {
 }
 
 /* ---------------- Einstellungen ---------------- */
+function syncSection() {
+  const c = Sync.config();
+  if (!c) return `<section class="card" id="sync"><h3>👨‍👩‍👧 Familien-Abgleich</h3>
+    <p class="muted small">Bestenlisten und Rätsel des Tages mit der Familie teilen – über den Spielekiste-Dienst auf eurem Heimserver.
+      Gleichnamige Profile auf verschiedenen Geräten gelten als dieselbe Person.</p>
+    <input class="modal-input" id="sync-url" type="url" inputmode="url" autocomplete="off" placeholder="Adresse, z. B. https://raspi.example.ts.net">
+    <input class="modal-input" id="sync-code" type="text" autocomplete="off" placeholder="Familiencode">
+    <button class="btn primary wide" data-act="sync-connect">Verbinden</button>
+    <p class="small sync-msg"></p></section>`;
+  return `<section class="card" id="sync"><h3>👨‍👩‍👧 Familien-Abgleich</h3>
+    <p class="small">Verbunden mit <b>${esc(c.url.replace(/^https?:\/\//, ''))}</b></p>
+    ${syncLine()}
+    <button class="btn wide" data-act="sync-now">🔄 Jetzt abgleichen</button>
+    <button class="btn wide danger" data-act="sync-off">Verbindung trennen</button></section>`;
+}
+
 async function settingsView() {
   titleEl.textContent = 'Profile & Einstellungen';
   const p = getProfiles();
@@ -442,6 +503,7 @@ async function settingsView() {
         ${p.list.length > 1 ? `<button class="btn small" data-act="del" data-id="${x.id}">🗑</button>` : ''}</span></div>`).join('')}
       <button class="btn wide" data-act="add">+ Profil hinzufügen</button>
     </section>
+    ${syncSection()}
     <section class="card"><h3>Datensicherung</h3>
       <p class="muted small">Spielstände, Statistik und Bestenlisten liegen nur auf diesem Gerät. Eine Sicherung schützt vor Verlust, z. B. wenn Browserdaten gelöscht werden.</p>
       <button class="btn wide" data-act="export">💾 Sicherung herunterladen</button>
@@ -458,6 +520,19 @@ async function settingsView() {
     if (!b) return;
     const id = b.dataset.id, pr = getProfiles(), pf = pr.list.find(x => x.id === id);
     switch (b.dataset.act) {
+      case 'sync-connect': {
+        const msg = $('.sync-msg'); b.disabled = true; msg.className = 'small sync-msg muted'; msg.textContent = 'Verbinde …';
+        const err = await Sync.connect($('#sync-url').value, $('#sync-code').value, existingEvents());
+        b.disabled = false;
+        if (err) { msg.className = 'small sync-msg bad'; msg.textContent = err; return; }
+        toast('Mit der Familie verbunden');
+        break;
+      }
+      case 'sync-now': b.disabled = true; await Sync.sync(); break;
+      case 'sync-off':
+        if (!await confirmBox('Verbindung trennen?', 'Dieses Gerät gleicht dann nicht mehr mit der Familie ab. Die Daten auf dem Server und auf diesem Gerät bleiben erhalten.', 'Trennen')) return;
+        Sync.disconnect(); toast('Verbindung getrennt');
+        break;
       case 'use': setCurrent(id); break;
       case 'add': await addProfile(); break;
       case 'ren': {
@@ -549,6 +624,12 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   if (!profile()) await addProfile(true);
   pruneDaily();
   ready = true;
+  Sync.start((st, added) => {
+    if (current || document.querySelector('.modal-bg')) return;
+    const h = location.hash;
+    if (h.startsWith('#/einstellungen') && document.activeElement && document.activeElement.tagName === 'INPUT') return;
+    if ((added && (h === '#/heute' || h.startsWith('#/bestenliste'))) || h.startsWith('#/einstellungen')) render();
+  });
   navStack = [location.hash];
   render();
 })();
