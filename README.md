@@ -29,6 +29,12 @@ und erst wiederholt, wenn neue ausgehen.
 Dazu `druck.html`: das Sudoku-Druckstudio (vier Sudokus pro A4-Seite, je Rätsel klassisch, **X-Sudoku** oder **Killer-Sudoku**
 und eine Schwierigkeit, Spielregeln aufs Blatt und Lösungsseite wählbar; klassische und X-Sudokus lassen sich auch selbst eintippen).
 
+Dazu `samurai.html`: **Samurai-Sudoku zum Ausdrucken** – fünf verschränkte Sudokus, ein Rätsel pro A4-Seite,
+1 bis 4 Blätter mit je eigener Schwierigkeit, Spielregeln aufs Blatt und Lösungsseite (bis zu vier Lösungen pro Seite).
+
+Dazu `zahlenraetsel.html`: das **Zahlenrätsel-Druckstudio** – vier Rätsel pro A4-Seite, je Rätsel **Kakuro** (8 × 8 bis 12 × 12),
+**Futoshiki** oder **Rechenquadrat** (Rechen-Käfig-Rätsel, je 4 × 4 bis 7 × 7) in drei Stufen, Spielregeln aufs Blatt und Lösungsseite.
+
 Dazu `strassen.html`: das **Zahlenstraßen-Druckstudio** – vier Rätsel pro A4-Seite, je Rätsel 6 × 6 oder 9 × 9 und
 eine von vier Schwierigkeitsstufen, Spielregeln aufs Blatt und Lösungsseite wählbar. Jedes Rätsel hat genau eine Lösung;
 die Stufe ergibt sich daraus, welche Lösungsschritte nötig sind.
@@ -88,6 +94,12 @@ js/lib/util.js       Stoppuhr, Wischgesten, Hilfsfunktionen
 js/lib/sudoku-core.js  Sudoku-Generator und Löser für klassisch und X-Sudoku (Spiel und Druckstudio)
 js/lib/killer-core.js  Killer-Sudoku: Käfige bilden, eindeutig machen (teilen) und erschweren (zusammenlegen), Löser, Bewertung
 js/lib/sudoku-worker.js Web Worker für das Druckstudio (druck.html)
+js/lib/latin.js        Gemeinsames für lateinische Quadrate (Futoshiki, Rechenquadrat): Zufallsquadrat, Einer, Paare/Tripel
+js/lib/futoshiki-core.js     Futoshiki: Generator (Zeichen und Vorgaben weglassen, solange die Stufe reicht), Löser
+js/lib/rechenquadrat-core.js Rechenquadrat: Käfige mit + − × :, teilen bis lösbar, zusammenlegen zum Erschweren, Löser
+js/lib/kakuro-core.js        Kakuro: Muster mit Abschnitten von 2 bis 7 Feldern, Füllung so lange ändern, bis die Stufe aufgeht, Löser
+js/lib/zahlenraetsel-worker.js Web Worker für zahlenraetsel.html
+js/lib/samurai-core.js Samurai-Sudoku: 21×21-Feld aus fünf Sudokus, Generator, Löser, logische Bewertung (samurai.html)
 js/lib/cards.js      Kartendarstellung, Ziehen/Antippen, FreeCell-Spielnummern
 js/lib/chess-core.js    Schachregeln: FEN, Zuggenerator, Schach/Matt/Patt, Notation (K D T L S), Erklärungen für unerlaubte Züge
 js/lib/chess-board.js   Schachbrett mit eigenen SVG-Figuren, Antippen/Ziehen, Markierungen, Pfeile, Animation

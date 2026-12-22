@@ -275,6 +275,8 @@ function homeView() {
       <a href="#/bestenliste">🏆 Bestenlisten</a>
       <a href="#/statistik">📊 Meine Statistik</a>
       <a href="druck.html">🖨️ Sudokus zum Ausdrucken (auch X und Killer)</a>
+      <a href="samurai.html">⛩️ Samurai-Sudoku zum Ausdrucken</a>
+      <a href="zahlenraetsel.html">➗ Kakuro, Futoshiki & Rechenquadrat zum Ausdrucken</a>
       <a href="strassen.html">🛣️ Zahlenstraßen zum Ausdrucken</a>
       <a href="kreuzwort.html">✏️ Kreuzworträtsel zum Ausdrucken</a>
       <a href="#/einstellungen">⚙️ Profile & Einstellungen</a>
