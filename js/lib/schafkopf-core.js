@@ -1,0 +1,200 @@
+// Schafkopf-Regeln: Blatt, Trümpfe, Augen, Bedienen, Rufsau, Abrechnung und einfache Mitspieler.
+// Eine Karte ist ein Kürzel aus Farbe (E G H S) und Rang (A = Sau, Z = 10, K, O, U, 9, 8, 7), z. B. 'EO' = Eichel-Ober.
+// Eine Spielart ist { t: 'sau', call: 'G' } (Sauspiel, call = gerufene Farbe), { t: 'wenz' } oder { t: 'solo', suit: 'S' }.
+export const SUITS = ['E', 'G', 'H', 'S'];                              // in der Rangfolge der Ober und Unter
+export const RANKS = ['A', 'Z', 'K', 'O', 'U', '9', '8', '7'];          // in der Rangfolge innerhalb einer Farbe
+export const SUIT_NAME = { E: 'Eichel', G: 'Gras', H: 'Herz', S: 'Schellen' };
+export const RANK_NAME = { A: 'Sau', Z: '10', K: 'König', O: 'Ober', U: 'Unter', 9: '9', 8: '8', 7: '7' };
+export const POINTS = { A: 11, Z: 10, K: 4, O: 3, U: 2, 9: 0, 8: 0, 7: 0 };
+export const CALL_NAME = { E: 'die Alte', G: 'die Blaue', S: 'die Kugel' };   // Rufnamen der Säue
+export const SAU = { t: 'sau' };
+export const DECK = SUITS.flatMap(s => RANKS.map(r => s + r));
+
+export const suit = c => c[0];
+export const rank = c => c[1];
+export const points = c => POINTS[c[1]];
+export const sum = cards => cards.reduce((a, c) => a + points(c), 0);
+export const name = c => `${SUIT_NAME[c[0]]}-${RANK_NAME[c[1]]}`;
+const masc = c => 'KOU'.includes(c[1]);
+export const the = c => (masc(c) ? 'der ' : 'die ') + name(c);          // Nominativ
+export const theA = c => (masc(c) ? 'den ' : 'die ') + name(c);         // Akkusativ
+export const cap = t => t[0].toUpperCase() + t.slice(1);
+
+export const trumpSuit = g => g.t === 'sau' ? 'H' : g.t === 'solo' ? g.suit : null;
+export const isTrump = (c, g = SAU) => c[1] === 'U' || (c[1] === 'O' && g.t !== 'wenz') || c[0] === trumpSuit(g);
+// Farbe, die bedient werden muss: 'T' für Trumpf, sonst E/G/H/S
+export const follow = (c, g = SAU) => isTrump(c, g) ? 'T' : c[0];
+// Stärke im Stich: Trumpf > angespielte Farbe > alles andere (0)
+export function power(c, lead, g = SAU) {
+  const inSuit = 8 - RANKS.indexOf(c[1]);
+  if (isTrump(c, g)) {
+    if (c[1] === 'O' && g.t !== 'wenz') return 204 - SUITS.indexOf(c[0]);
+    if (c[1] === 'U') return 154 - SUITS.indexOf(c[0]);
+    return 100 + inSuit;
+  }
+  return c[0] === lead ? inSuit : 0;
+}
+export const winnerIdx = (cards, g = SAU) => {
+  const lead = follow(cards[0], g);
+  return cards.reduce((b, c, i) => power(c, lead, g) > power(cards[b], lead, g) ? i : b, 0);
+};
+// Stärkste Karte zuerst: Trümpfe, dann die Farben
+export const sortHand = (cards, g = SAU) => {
+  const v = c => isTrump(c, g) ? 1000 + power(c, 'T', g) : (3 - SUITS.indexOf(c[0])) * 20 + power(c, c[0], g);
+  return cards.slice().sort((a, b) => v(b) - v(a));
+};
+export const allTrumps = (g = SAU) => sortHand(DECK.filter(c => isTrump(c, g)), g);
+
+/* ---------- Bedienen ---------- */
+// callDone: Die Rufsau wurde schon gesucht oder ist davongelaufen – dann gilt sie als normale Karte.
+export function legal(hand, lead, g = SAU, callDone = false) {
+  const sau = g.call && !callDone && hand.includes(g.call + 'A') ? g.call + 'A' : null;
+  if (!lead) {
+    if (!sau) return hand.slice();
+    const inCall = hand.filter(c => follow(c, g) === g.call);
+    return inCall.length >= 4 ? hand.slice() : hand.filter(c => c === sau || !inCall.includes(c));
+  }
+  const f = follow(lead, g), same = hand.filter(c => follow(c, g) === f);
+  if (same.length) return sau && f === g.call ? [sau] : same;
+  return sau && hand.length > 1 ? hand.filter(c => c !== sau) : hand.slice();
+}
+export function explainIllegal(hand, c, lead, g = SAU, callDone = false) {
+  if (legal(hand, lead, g, callDone).includes(c)) return null;
+  const sau = g.call && g.call + 'A';
+  if (!lead) return `Du hast die Rufsau. Aus ihrer Farbe darfst du nur die Sau selbst anspielen – außer du hast vier oder mehr Karten davon.`;
+  const f = follow(lead, g);
+  if (f === g.call && !callDone && hand.includes(sau)) return `Die Rufsau wird gesucht: Du musst ${theA(sau)} zugeben.`;
+  if (c === sau && !hand.some(x => follow(x, g) === f)) return 'Die Rufsau darfst du nicht abwerfen, solange sie nicht gesucht wurde.';
+  if (f === 'T') return `Trumpf ist angespielt, und du hast noch Trumpf. ${cap(the(c))} ist keiner.`;
+  return `${SUIT_NAME[f]} ist angespielt, und du hast noch ${SUIT_NAME[f]}.` +
+    (c[0] === f ? ` ${cap(the(c))} ist aber Trumpf und zählt nicht als ${SUIT_NAME[f]}.` : ' Du musst bedienen.');
+}
+
+/* ---------- Rufen ---------- */
+// Grund, warum eine Sau nicht gerufen werden darf (null = erlaubt)
+export function callProblem(hand, s) {
+  if (s === 'H') return 'Die Herz-Sau ist Trumpf und kann nicht gerufen werden.';
+  if (hand.includes(s + 'A')) return `Die ${SUIT_NAME[s]}-Sau hast du selbst.`;
+  if (!hand.some(c => follow(c) === s)) return `Du hast keine ${SUIT_NAME[s]}-Karte. Ober und Unter zählen nicht, sie sind Trumpf.`;
+  return null;
+}
+export const callable = hand => ['E', 'G', 'S'].filter(s => !callProblem(hand, s));
+// Faustregel: mindestens fünf Trümpfe mit guten Obern/Untern oder sechs Trümpfe
+export function goodSauspiel(hand) {
+  const t = hand.filter(c => isTrump(c)).length, ob = hand.filter(c => c[1] === 'O').length, ou = ob + hand.filter(c => c[1] === 'U').length;
+  return callable(hand).length > 0 && ob > 0 && ((t >= 5 && ou >= 3) || (t >= 6 && ou >= 2));
+}
+export function bestCall(hand) {   // am liebsten die Farbe mit den wenigsten Karten und ohne eigene Zehn
+  const cost = s => hand.filter(c => follow(c) === s).length * 2 + (hand.includes(s + 'Z') ? 1 : 0);
+  return callable(hand).sort((a, b) => cost(a) - cost(b))[0];
+}
+
+/* ---------- Abrechnung ---------- */
+// Laufende: ununterbrochene Reihe der höchsten Trümpfe in der Hand einer Partei
+export function runners(cards, g) {
+  const t = allTrumps(g), own = cards.includes(t[0]);
+  let n = 0;
+  while (n < t.length && cards.includes(t[n]) === own) n++;
+  return n >= (g.t === 'wenz' ? 2 : 3) ? n : 0;
+}
+// pts/tricks der Spielerpartei. 61 Augen zum Sieg, Schneider ab 91 bzw. bis 30, Schwarz ohne Stich.
+export function settle(pts, tricks, g = SAU, run = 0) {
+  const won = pts >= 61, schneider = pts >= 91 || pts <= 30, schwarz = tricks === 8 || tricks === 0;
+  const base = g.t === 'sau' ? 20 : 50;
+  return { won, schneider, schwarz, base, run, value: base + (schneider ? 10 : 0) + (schwarz ? 10 : 0) + run * 10 };
+}
+
+/* ---------- Spielstand ---------- */
+// Plätze: 0 = Du, dann im Uhrzeigersinn 1 (links), 2 (gegenüber), 3 (rechts)
+export const next = p => (p + 1) % 4;
+export function newRound(hands, vorhand) {
+  return { hands: hands.map(h => h.slice()), dealt: hands.map(h => h.slice()), g: null, player: -1, partner: -1, known: false, callDone: false,
+    vorhand, turn: vorhand, trick: [], seen: [], pts: [0, 0, 0, 0], tricks: [0, 0, 0, 0], ledSuits: [] };
+}
+export function announce(st, player, call) {
+  st.g = { t: 'sau', call }; st.player = player;
+  st.partner = st.hands.findIndex(h => h.includes(call + 'A'));
+}
+export const legalNow = (st, p = st.turn) => legal(st.hands[p], st.trick.length ? st.trick[0].c : null, st.g, st.callDone);
+// Karte ausspielen; liefert den fertigen Stich { winner, cards, points } oder null
+export function play(st, c) {
+  const p = st.turn, sau = st.g.call + 'A';
+  if (!st.trick.length) {
+    const f = follow(c, st.g);
+    st.ledSuits.push(f);
+    if (f === st.g.call && c !== sau && !st.callDone && st.hands[p].includes(sau)) { st.callDone = true; st.known = true; st.ran = true; }
+  }
+  st.hands[p] = st.hands[p].filter(x => x !== c);
+  st.trick.push({ p, c }); st.seen.push(c);
+  if (c === sau) { st.known = true; st.callDone = true; }
+  if (st.trick.length < 4) { st.turn = next(p); return null; }
+  const cards = st.trick.map(x => x.c), winner = st.trick[winnerIdx(cards, st.g)].p, points = sum(cards);
+  st.pts[winner] += points; st.tricks[winner]++;
+  st.trick = []; st.turn = winner;
+  return { winner, cards, points };
+}
+export const over = st => st.hands.every(h => !h.length);
+export function result(st) {
+  const team = [st.player, st.partner], add = a => team.reduce((s, p) => s + a[p], 0);
+  const cards = team.flatMap(p => st.dealt[p]), pts = add(st.pts);
+  return { pts, ...settle(pts, add(st.tricks), st.g, runners(cards, st.g)) };
+}
+
+/* ---------- Einfache Mitspieler ---------- */
+// true = Freund, false = Gegner, null = noch unbekannt – nur aus dem, was `me` wissen kann
+export function friend(st, me, o) {
+  if (me === o) return true;
+  if (me === st.player) return st.known ? o === st.partner : null;
+  if (me === st.partner) return o === st.player;
+  if (o === st.player) return false;
+  return st.known ? o !== st.partner : null;
+}
+// Wählt eine Karte und begründet sie: { card, why }
+export function choose(st, me = st.turn) {
+  const { g } = st, L = legalNow(st, me), hand = st.hands[me];
+  const pw = c => power(c, 'T', g), trump = c => isTrump(c, g);
+  const by = (a, f) => a.slice().sort((x, y) => f(x) - f(y))[0];
+  const cheap = c => points(c) * 10 + (trump(c) ? 25 + (c[1] === 'O' ? 60 : c[1] === 'U' ? 30 : 0) + pw(c) / 20 : 0);
+  const unseen = DECK.filter(c => !st.seen.includes(c) && !hand.includes(c));
+  if (L.length === 1) return { card: L[0], why: hand.length === 1 ? 'die letzte Karte' : 'nur diese Karte ist erlaubt' };
+
+  if (!st.trick.length) {
+    const T = L.filter(trump).sort((a, b) => pw(b) - pw(a)), party = me === st.player || me === st.partner;
+    const outT = unseen.filter(trump);
+    const aces = L.filter(c => c[1] === 'A' && !trump(c) && !st.ledSuits.includes(c[0]) && c !== g.call + 'A');
+    if (party && T.length && outT.length) {
+      if (outT.every(c => pw(c) < pw(T[0]))) return { card: T[0], why: 'der höchste Trumpf, der noch im Spiel ist – er zieht den Gegnern Trumpf heraus' };
+      if (me !== st.player || T.length > 2) return { card: by(T, cheap), why: 'die Spielerpartei spielt Trumpf an' };
+    }
+    if (!party && !st.callDone) {
+      const search = L.filter(c => follow(c, g) === g.call);
+      if (search.length) return { card: by(search, cheap), why: 'sucht die Rufsau, damit alle sehen, wer zusammengehört' };
+    }
+    if (aces.length) return { card: aces[0], why: 'eine Sau gleich beim ersten Anspiel der Farbe – da können meist noch alle bedienen' };
+    const side = L.filter(c => !trump(c));
+    return side.length ? { card: by(side, c => cheap(c) + hand.filter(x => follow(x, g) === c[0]).length), why: 'eine billige Farbkarte' }
+      : { card: by(T, cheap), why: 'ein kleiner Trumpf' };
+  }
+
+  const cards = st.trick.map(x => x.c), lead = follow(cards[0], g), wi = winnerIdx(cards, g);
+  const pv = c => power(c, lead, g), top = pv(cards[wi]), fr = friend(st, me, st.trick[wi].p), last = cards.length === 3;
+  const value = sum(cards), wins = L.filter(c => pv(c) > top);
+  const safe = c => last || unseen.every(x => pv(x) < pv(c));
+  const gain = c => points(c) - (trump(c) ? (c[1] === 'O' ? 12 : c[1] === 'U' ? 7 : 1) : 0);
+  if (fr && safe(cards[wi])) {
+    const c = by(L, x => -gain(x));
+    return { card: c, why: points(c) >= 4 ? 'der Stich gehört der eigenen Partei – also schmieren' : 'der Stich gehört schon der eigenen Partei' };
+  }
+  if (!fr && wins.length) {
+    if (last) {
+      const c = by(wins, x => -gain(x));
+      if (value + points(c) >= 5) return { card: c, why: 'gewinnt den Stich, ohne mehr Kraft als nötig zu verbrauchen' };
+    } else {
+      const ace = wins.find(c => c[1] === 'A' && !trump(c) && st.ledSuits.filter(x => x === c[0]).length === 1);
+      if (ace) return { card: ace, why: 'die Sau ist die höchste Karte der Farbe' };
+      const sure = wins.filter(safe);
+      if (value >= 10) return sure.length ? { card: by(sure, pv), why: 'holt den wertvollen Stich sicher' } : { card: by(wins, x => -pv(x)), why: 'versucht, den wertvollen Stich zu holen' };
+    }
+  }
+  return { card: by(L, cheap), why: fr === false && !wins.length ? 'kann nicht gewinnen und gibt möglichst wenig Augen her' : 'gibt möglichst wenig Augen und Kraft her' };
+}
