@@ -447,3 +447,12 @@ button.sk-card { cursor: pointer; }
 .sk-sheet tfoot td { font-weight: 700; border-bottom: 0; border-top: 2px solid var(--line); }
 .sk-sheetbox { margin-top: 12px; }
 .modal-body:has(.sk-sheet) { max-height: 60vh; overflow-y: auto; }
+.sk-mult { display: inline-block; padding: 1px 8px; border-radius: 99px; background: var(--gold); color: #221a00; font-size: .8rem; }
+.sk-setup .card { margin-top: 12px; }
+.sk-field { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.sk-field small { display: block; color: var(--muted); }
+.sk-field input[type=number], .sk-field select { font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.sk-field input[type=number] { width: 92px; text-align: right; }
+.sk-field select { max-width: 58%; }
+.sk-field input[type=checkbox] { flex: none; width: 24px; height: 24px; accent-color: var(--accent); }
+.modal .sk-rules { width: 100%; }

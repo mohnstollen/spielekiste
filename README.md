@@ -25,8 +25,10 @@ erst zum Zuschauen mit Begründung jeder Karte, dann zum Selberspielen mit Tipps
 Alleinspieler, am Ende mit Ansagen und Überbieten.
 
 **Schafkopf:** Freie Partien über 4, 8 oder 16 Runden gegen drei Computerspieler, mit Sauspiel, Wenz und Solo. Der Geber wechselt
-reihum, abgerechnet wird nach Tarif (Sauspiel 20, Wenz/Solo 50, Schneider, Schwarz und Laufende je 10 Cent). Ein Spielzettel zeigt
-jede Runde und den Kontostand aller vier. Partien lassen sich jederzeit unterbrechen; die Bestenliste wertet den Kontostand am Ende.
+reihum. Der Tarif ist frei einstellbar (Standard: Sauspiel 20, Wenz/Solo 50, Schneider, Schwarz und Laufende je 10 Cent), dazu
+Hausregeln: Kontra und Re, mit oder ohne Wenz und neu geben, Doppelrunde, Ramsch oder „der Alte muss“, wenn alle passen. Ein Spielzettel zeigt
+jede Runde und den Kontostand aller vier. Partien lassen sich jederzeit unterbrechen; die Bestenliste wertet den Kontostand am Ende
+(nur mit Standardtarif und Standardregeln).
 
 **Quizleiter:** 15 Fragen aus dem Allgemeinwissen (345 Fragen in 5 Schwierigkeitsstufen), eine Punkteleiter bis 25.000
 mit Sicherheitsstufen nach Frage 5 und 10, drei Joker (50:50, Publikum, Freund), Aussteigen jederzeit möglich.
@@ -119,6 +121,7 @@ js/lib/chess-worker.js  Web Worker, in dem die KI rechnet; chess-engine.js spric
 js/lib/schafkopf-core.js    Schafkopf-Regeln: Trümpfe, Stich, Bedienen, Rufsau, Abrechnung, einfache Mitspieler mit Begründung
 js/lib/schafkopf-cards.js   Bayerisches Blatt als eigene SVG-Zeichnungen
 js/lib/schafkopf-table.js   Spieltisch und Ablauf einer ganzen Runde (Tutor und freie Partien)
+js/lib/schafkopf-rules.js   Tarif und Hausregeln der freien Partien: Vorgaben, Formular, Zusammenfassung
 js/lib/schafkopf-lessons.js Lehrstoff des Schafkopf-Tutors (Kapitel → Lektionen → Schritte)
 js/lib/quiz-questions.js Fragen der Quizleiter (Stufe, Kategorie, Frage, richtige und drei falsche Antworten)
 js/lib/chess-puzzles.js Aufgaben-Sammlung, erzeugt mit tools/make-puzzles.mjs (Engine-Partien mit eingestreutem Patzer)

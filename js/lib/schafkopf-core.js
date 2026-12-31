@@ -1,6 +1,6 @@
 // Schafkopf-Regeln: Blatt, Trümpfe, Augen, Bedienen, Rufsau, Abrechnung und einfache Mitspieler.
 // Eine Karte ist ein Kürzel aus Farbe (E G H S) und Rang (A = Sau, Z = 10, K, O, U, 9, 8, 7), z. B. 'EO' = Eichel-Ober.
-// Eine Spielart ist { t: 'sau', call: 'G' } (Sauspiel, call = gerufene Farbe), { t: 'wenz' } oder { t: 'solo', suit: 'S' }.
+// Eine Spielart ist { t: 'sau', call: 'G' } (Sauspiel, call = gerufene Farbe), { t: 'wenz' }, { t: 'solo', suit: 'S' } oder { t: 'ramsch' }.
 export const SUITS = ['E', 'G', 'H', 'S'];                              // in der Rangfolge der Ober und Unter
 export const RANKS = ['A', 'Z', 'K', 'O', 'U', '9', '8', '7'];          // in der Rangfolge innerhalb einer Farbe
 export const SUIT_NAME = { E: 'Eichel', G: 'Gras', H: 'Herz', S: 'Schellen' };
@@ -20,7 +20,7 @@ export const the = c => (masc(c) ? 'der ' : 'die ') + name(c);          // Nomin
 export const theA = c => (masc(c) ? 'den ' : 'die ') + name(c);         // Akkusativ
 export const cap = t => t[0].toUpperCase() + t.slice(1);
 
-export const trumpSuit = g => g.t === 'sau' ? 'H' : g.t === 'solo' ? g.suit : null;
+export const trumpSuit = g => g.t === 'sau' || g.t === 'ramsch' ? 'H' : g.t === 'solo' ? g.suit : null;
 export const isTrump = (c, g = SAU) => c[1] === 'U' || (c[1] === 'O' && g.t !== 'wenz') || c[0] === trumpSuit(g);
 // Farbe, die bedient werden muss: 'T' für Trumpf, sonst E/G/H/S
 export const follow = (c, g = SAU) => isTrump(c, g) ? 'T' : c[0];
@@ -91,7 +91,7 @@ export function bestCall(hand) {   // am liebsten die Farbe mit den wenigsten Ka
 
 /* ---------- Wenz und Solo ---------- */
 export const RANG = { sau: 1, wenz: 2, solo: 3 };                        // höheres Spiel sticht niedrigeres
-export const gameName = g => g.t === 'sau' ? `Sauspiel auf ${CALL_NAME[g.call]}` : g.t === 'wenz' ? 'Wenz' : `${SUIT_NAME[g.suit]}-Solo`;
+export const gameName = g => g.t === 'ramsch' ? 'Ramsch' : g.t === 'sau' ? `Sauspiel auf ${CALL_NAME[g.call]}` : g.t === 'wenz' ? 'Wenz' : `${SUIT_NAME[g.suit]}-Solo`;
 // Farbkarten, die nur noch durch Trumpf verloren gehen können: eigene Sau, dann 10, König … ohne Lücke
 export function masters(hand, g) {
   const order = RANKS.filter(r => r !== 'U' && (r !== 'O' || g.t === 'wenz'));
@@ -117,9 +117,9 @@ export function goodSolo(hand) {
   return t >= 6 && ob >= 2 && ou >= 3 && t + masters(hand, g).length >= 7;
 }
 // Höchstes Spiel, für das das Blatt reicht (oder null)
-export function bestGame(hand) {
+export function bestGame(hand, wenz = true) {
   if (goodSolo(hand)) return { t: 'solo', suit: bestSoloSuit(hand) };
-  if (goodWenz(hand)) return { t: 'wenz' };
+  if (wenz && goodWenz(hand)) return { t: 'wenz' };
   return goodSauspiel(hand) ? { t: 'sau', call: bestCall(hand) } : null;
 }
 
@@ -131,11 +131,15 @@ export function runners(cards, g) {
   while (n < t.length && cards.includes(t[n]) === own) n++;
   return n >= (g.t === 'wenz' ? 2 : 3) ? n : 0;
 }
+// Beträge in Cent; schneider, schwarz und run (je Laufender) kommen zum Grundbetrag dazu
+export const TARIF = { sau: 20, wenz: 50, solo: 50, ramsch: 20, schneider: 10, schwarz: 10, run: 10 };
 // pts/tricks der Spielerpartei. 61 Augen zum Sieg, Schneider ab 91 bzw. bis 30, Schwarz ohne Stich.
-export function settle(pts, tricks, g = SAU, run = 0) {
+// items: Einzelposten [Text, Betrag]; mult: Faktor durch Kontra, Re oder eine Doppelrunde
+export function settle(pts, tricks, g = SAU, run = 0, T = TARIF, mult = 1) {
   const won = pts >= 61, schneider = pts >= 91 || pts <= 30, schwarz = tricks === 8 || tricks === 0;
-  const base = g.t === 'sau' ? 20 : 50;
-  return { won, schneider, schwarz, base, run, value: base + (schneider ? 10 : 0) + (schwarz ? 10 : 0) + run * 10 };
+  const items = [[g.t === 'sau' ? 'Sauspiel' : gameName(g), T[g.t]], schneider && ['Schneider', T.schneider], schwarz && ['Schwarz', T.schwarz],
+    run && [`${run} Laufende`, run * T.run]].filter(x => x && x[1]);
+  return { won, schneider, schwarz, run, items, mult, value: items.reduce((a, x) => a + x[1], 0) * mult };
 }
 
 /* ---------- Spielstand ---------- */
@@ -143,7 +147,8 @@ export function settle(pts, tricks, g = SAU, run = 0) {
 export const next = p => (p + 1) % 4;
 export function newRound(hands, vorhand) {
   return { hands: hands.map(h => h.slice()), dealt: hands.map(h => h.slice()), g: null, player: -1, partner: -1, known: false, callDone: false,
-    vorhand, turn: vorhand, trick: [], seen: [], pts: [0, 0, 0, 0], tricks: [0, 0, 0, 0], ledSuits: [] };
+    vorhand, turn: vorhand, trick: [], seen: [], pts: [0, 0, 0, 0], tricks: [0, 0, 0, 0], ledSuits: [],
+    double: 1, kontra: false, re: false };
 }
 // Bei Wenz und Solo gibt es keinen Partner (−1), und die Parteien stehen sofort fest
 export function announce(st, player, g) {
@@ -171,16 +176,42 @@ export function play(st, c) {
   return { winner, cards, points };
 }
 export const over = st => st.hands.every(h => !h.length);
-export function result(st) {
+export const multOf = st => (st.double || 1) * (st.kontra ? 2 : 1) * (st.re ? 2 : 1);
+// Ramsch: Es verliert, wer die meisten Augen hat (bei Gleichstand: mehr Stiche, sonst alle Gleichen).
+// Wer alle acht Stiche macht, hat einen Durchmarsch und gewinnt gegen alle.
+function ramschResult(st, T) {
+  const all = [0, 1, 2, 3], march = st.tricks.indexOf(8), mult = multOf(st), base = { ramsch: true, march, mult, items: [['Ramsch', T.ramsch]], value: T.ramsch * mult };
+  if (march >= 0) return { ...base, losers: all.filter(p => p !== march), pts: 120 };
+  const max = Math.max(...st.pts), top = all.filter(p => st.pts[p] === max), most = Math.max(...top.map(p => st.tricks[p]));
+  return { ...base, losers: top.filter(p => st.tricks[p] === most), pts: max };
+}
+export function result(st, T = TARIF) {
+  if (st.g.t === 'ramsch') return ramschResult(st, T);
   const own = team(st), add = a => own.reduce((s, p) => s + a[p], 0);
   const cards = own.flatMap(p => st.dealt[p]), pts = add(st.pts);
-  return { pts, ...settle(pts, add(st.tricks), st.g, runners(cards, st.g)) };
+  return { pts, ...settle(pts, add(st.tricks), st.g, runners(cards, st.g), T, multOf(st)) };
 }
 
 // Was jeder Platz bekommt (+) oder zahlt (−). Der Alleinspieler rechnet mit allen drei Gegnern ab.
 export function payout(st, r) {
+  if (r.ramsch) return [0, 1, 2, 3].map(p => r.losers.includes(p) ? -r.value * (4 - r.losers.length) : r.value * r.losers.length);
   const own = team(st), v = r.won ? r.value : -r.value;
   return [0, 1, 2, 3].map(p => own.includes(p) ? v * (own.length === 1 ? 3 : 1) : -v);
+}
+
+/* ---------- Kontra und Re ---------- */
+const strength = (h, g) => ({ t: h.filter(c => isTrump(c, g)).length, ob: h.filter(c => c[1] === 'O').length, u: h.filter(c => c[1] === 'U').length, m: masters(h, g).length });
+// Lohnt sich für einen Gegner des Spielers ein Kontra? Nur mit deutlich überdurchschnittlichem Blatt.
+export function wantsKontra(st, p) {
+  const { t, ob, u, m } = strength(st.hands[p], st.g);
+  if (st.g.t === 'wenz') return u >= 2 && m >= 2;
+  if (st.g.t === 'solo') return t >= 4 && ob >= 2 && ob + u >= 3 && m >= 1;
+  return t >= 6 && ob >= 2 && ob + u >= 4;
+}
+export function wantsRe(st) {
+  const { t, ob, u, m } = strength(st.hands[st.player], st.g);
+  if (st.g.t === 'wenz') return u >= 3 && u + m >= 6;
+  return st.g.t === 'solo' ? t >= 7 && ob >= 3 : t >= 6 && ob >= 3 && ob + u >= 4;
 }
 
 /* ---------- Einfache Mitspieler ---------- */
@@ -192,8 +223,23 @@ export function friend(st, me, o) {
   if (o === st.player) return false;
   return st.known ? o !== st.partner : null;
 }
+// Ramsch: jeder für sich, möglichst wenig Augen einsammeln
+function chooseRamsch(st, me) {
+  const { g } = st, L = legalNow(st, me), lead = st.trick.length ? follow(st.trick[0].c, g) : null, pv = c => power(c, lead || follow(c, g), g);
+  const best = f => L.slice().sort((a, b) => f(b) - f(a))[0];
+  if (L.length === 1) return { card: L[0], why: st.hands[me].length === 1 ? 'die letzte Karte' : 'nur diese Karte ist erlaubt' };
+  if (!lead) return { card: best(c => -pv(c) - points(c) * 3), why: 'eine kleine Karte – den Stich soll ein anderer bekommen' };
+  const cards = st.trick.map(x => x.c), top = power(cards[winnerIdx(cards, g)], lead, g), under = L.filter(c => pv(c) < top);
+  if (under.length) {
+    const card = under.sort((a, b) => points(b) * 20 + power(b, 'T', g) - points(a) * 20 - power(a, 'T', g))[0];
+    return { card, why: points(card) ? 'der Stich geht an einen anderen – also teure Karten loswerden' : 'bleibt unter der höchsten Karte im Stich' };
+  }
+  if (cards.length === 3) return { card: best(c => pv(c) - points(c) * 20), why: 'der Stich ist nicht zu vermeiden – dann mit wenig Augen und einer hohen Karte' };
+  return { card: best(c => -pv(c) - points(c) * 5), why: 'eine möglichst kleine Karte, damit noch jemand übersticht' };
+}
 // Wählt eine Karte und begründet sie: { card, why }
 export function choose(st, me = st.turn) {
+  if (st.g.t === 'ramsch') return chooseRamsch(st, me);
   const { g } = st, L = legalNow(st, me), hand = st.hands[me];
   const pw = c => power(c, 'T', g), trump = c => isTrump(c, g);
   const by = (a, f) => a.slice().sort((x, y) => f(x) - f(y))[0];

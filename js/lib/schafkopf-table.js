@@ -20,16 +20,17 @@ export const trickHTML = (t, tag = 'span') => tableHTML(p => {
 // ui: Bedienelemente der Seite (bd, promptEl, fbEl, optsEl, tipBtn, nextBtn und Hilfsfunktionen wie fb, setX, later)
 // s.role: 'watch' zuschauen, 'player' eigenes Spiel, 'against' gegen einen Alleinspieler, 'free' mit Ansagen
 // s.game: eigene Spielart bei 'player' (Vorgabe 'sau'); s.all: Bei den Ansagen sind auch Wenz und Solo erlaubt
-// s.party: Runde einer freien Partie { dealer, saved, onChange(stand), onSettled(st, ergebnis, text, gewonnen), note(platz) } –
+// s.party: Runde einer freien Partie { dealer, saved, onChange(stand), onSettled(st, ergebnis, text, gewonnen), note(platz),
+//   rules (Hausregeln, siehe schafkopf-rules.js), double (Doppelrunde?), onPass() } –
 //   ohne Vorauswahl der Blätter, mit festem Geber und speicherbarem Stand
 export function playRound(ui, s) {
   const { bd, promptEl, fbEl, optsEl, tipBtn, nextBtn, setX, fb, ready, miss, spendTip, flash, cardEl, later, clearTimers } = ui;
-  const party = s.party;
+  const party = s.party, rules = party ? party.rules : { wenz: true, pass: 'neu' };
   const watch = s.role === 'watch', mode = s.game || 'sau';
-  const plan = h => s.all || s.role === 'against' ? C.bestGame(h) : C.goodSauspiel(h) ? { t: 'sau', call: C.bestCall(h) } : null;
+  const plan = h => s.all || s.role === 'against' ? C.bestGame(h, rules.wenz) : C.goodSauspiel(h) ? { t: 'sau', call: C.bestCall(h) } : null;
   const OWN = { sau: C.goodSauspiel, wenz: C.goodWenz, solo: C.goodSolo };
   let view = null;                                      // Spielart, nach der die Hand vor der Ansage sortiert ist
-  let st, log = [], shown = null, picked = false, settled = false, bidTip = null, high = null, bidAt = null;       // shown = fertiger Stich, der noch auf dem Tisch liegt
+  let st, log = [], shown = null, picked = false, settled = false, bidTip = null, high = null, bidAt = null, onX = null;       // shown = fertiger Stich, der noch auf dem Tisch liegt
   const who = p => watch && !p ? 'Platz „Du“' : SEATS[p];
   const role = p => (party ? party.note(p) : '') + status(p);
   const status = p => {
@@ -47,14 +48,43 @@ export function playRound(ui, s) {
     bd.hidden = false; bd.innerHTML = h;
   }
   const title = () => {
-    const { player: p, g } = st;
+    const { player: p, g } = st, mult = C.multOf(st);
+    const times = mult > 1 ? ` <span class="sk-mult">${[st.double > 1 && 'Doppelrunde', st.kontra && 'Kontra', st.re && 'Re'].filter(Boolean).join(' · ')} ×${mult}</span>` : '';
+    if (g.t === 'ramsch') { promptEl.innerHTML = `<b>Ramsch</b> – jeder für sich. Wer die meisten Augen bekommt, verliert.${times} <small class="muted">Trumpf: Ober, Unter und Herz.</small>`; return; }
     let t = (p || watch ? `${who(p)} spielt` : 'Du spielst') +
       (g.call ? ` auf <b>${C.CALL_NAME[g.call]}</b> (${C.SUIT_NAME[g.call]}-Sau).` : ` ${g.t === 'wenz' ? 'einen' : 'ein'} <b>${C.gameName(g)}</b>.`);
     if (!g.call) t += ` <small class="muted">Trumpf: ${g.t === 'wenz' ? 'nur die vier Unter' : `Ober, Unter und ${C.SUIT_NAME[g.suit]}`}.</small>`;
     if (!watch && p) t += !g.call ? ' Ihr anderen drei spielt zusammen.' : st.partner === 0 ? ' Du hast die Rufsau – hilf dem Spieler!' : ' Du bist Gegner des Spielers.';
-    promptEl.innerHTML = t;
+    promptEl.innerHTML = t + times;
   };
-  const begin = () => { title(); tipBtn.hidden = watch; optsEl.innerHTML = ''; log = []; step(); };
+  const begin = () => { title(); tipBtn.hidden = watch; optsEl.innerHTML = ''; log = []; if (rules.kontra && st.player >= 0 && !st.kdone) kontra(); else step(); };
+  // Vor dem ersten Stich dürfen die Gegner Kontra sagen und der Spieler darauf Re. Beides verdoppelt.
+  function kontra() {
+    changed(); draw(); title(); tipBtn.hidden = true; optsEl.innerHTML = '';
+    const go = () => { st.kdone = true; begin(); };
+    const ask = (html, yes, no) => {
+      fb(html);
+      optsEl.innerHTML = `<button class="btn" data-k="0">Weiter</button><button class="btn" data-k="1">${yes[0]}</button>`;
+      optsEl.onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; optsEl.innerHTML = ''; if (b.dataset.k === '1') yes[1](); else no(); };
+    };
+    const say = html => { changed(); draw(); title(); fb(html); setX('Los geht’s ›', true); onX = go; };
+    const name = `<b>${st.kontra ? SEATS[st.kontraBy] : ''}</b>`;
+    if (!st.kontra) {
+      const opps = [0, 1, 2, 3].map(i => (st.vorhand + i) % 4).filter(p => !C.team(st).includes(p));
+      for (const p of opps) {
+        if (p === 0) {
+          if (st.kno) continue;
+          return ask('Willst du <b>Kontra</b> geben? Dann verdoppelt sich der Betrag.', ['Kontra!', () => { st.kontra = true; st.kontraBy = 0; kontra(); }], () => { st.kno = true; kontra(); });
+        }
+        if (C.wantsKontra(st, p)) { st.kontra = true; st.kontraBy = p; return kontra(); }
+      }
+      return go();
+    }
+    const head = st.kontraBy ? `${name} sagt <b>Kontra</b>!` : 'Du sagst <b>Kontra</b>!';
+    if (st.player === 0) return ask(`${head} Hältst du mit <b>Re</b> dagegen? Dann verdoppelt sich der Betrag noch einmal.`, ['Re!', () => { st.re = true; go(); }], go);
+    st.re = C.wantsRe(st);
+    say(`${head} ${st.re ? `<b>${SEATS[st.player]}</b> antwortet mit <b>Re</b> – der Betrag vervierfacht sich.` : 'Der Betrag verdoppelt sich.'}`);
+  }
 
   const changed = () => { if (party) party.onChange({ st, shown, high, bidAt }); };
   function resume({ st: old, shown: trick, high: top, bidAt: at }) {
@@ -70,10 +100,10 @@ export function playRound(ui, s) {
       if (s.role === 'player') { if (!OWN[mode](hands[0])) continue; }
       else if (s.role === 'against') { if (solo < 0) continue; }
       else if (!party && !plans.some(Boolean)) continue;       // Runden, in denen alle passen, sind zum Lernen langweilig
-      st = Object.assign(C.newRound(hands, C.next(dealer)), { dealer, bids: {}, solo });
+      st = Object.assign(C.newRound(hands, C.next(dealer)), { dealer, bids: {}, solo, double: party && party.double() ? 2 : 1 });
       break;
     }
-    shown = null; picked = false; settled = false; high = null; view = null; bidTip = null; log = []; fb(''); optsEl.innerHTML = ''; nextBtn.hidden = true; setX(null);
+    shown = null; picked = false; settled = false; onX = null; high = null; view = null; bidTip = null; log = []; fb(''); optsEl.innerHTML = ''; nextBtn.hidden = true; setX(null);
     promptEl.innerHTML = s.prompt;
     tipBtn.hidden = watch;
     if (s.role === 'against') { C.announce(st, st.solo, plan(st.hands[st.solo])); return begin(); }
@@ -100,8 +130,27 @@ export function playRound(ui, s) {
         return askCall(min, () => { optsEl.innerHTML = ''; fb(''); bidding(p, 4); });
       }
       if (high) { C.announce(st, high.p, high.g); return begin(); }
-      fb('Alle sagen „Weiter“ – es wird zusammengeworfen und neu gegeben.');
       tipBtn.hidden = true;
+      if (rules.pass === 'ramsch') {
+        fb('Alle sagen „Weiter“ – dann wird <b>Ramsch</b> gespielt.');
+        onX = () => { C.announce(st, -1, { t: 'ramsch' }); begin(); };
+        return setX('Ramsch spielen ›', true);
+      }
+      const old = st.hands.findIndex(h => h.includes('EO')), calls = C.callable(st.hands[old]);
+      if (rules.pass === 'muss' && calls.length) {
+        if (old) {
+          fb(`Alle sagen „Weiter“. <b>${SEATS[old]}</b> hat den Eichel-Ober und <b>muss</b> ein Sauspiel spielen.`);
+          onX = () => { C.announce(st, old, { t: 'sau', call: C.bestCall(st.hands[old]) }); begin(); };
+          return setX('Los geht’s ›', true);
+        }
+        promptEl.innerHTML = 'Alle sagen „Weiter“. Du hast den Eichel-Ober und <b>musst</b> spielen. Welche Sau rufst du?';
+        tipBtn.hidden = false;
+        bidTip = () => adviseHand('sau');
+        return chooseSuit('sau');
+      }
+      if (party) party.onPass();
+      fb(rules.pass === 'muss' ? `Alle sagen „Weiter“. ${old ? `${SEATS[old]} hat den Eichel-Ober, kann` : 'Du hast den Eichel-Ober, kannst'} aber keine Sau rufen – es wird neu gegeben.`
+        : `Alle sagen „Weiter“ – es wird zusammengeworfen und neu gegeben.${rules.pass === 'doppelt' ? ' Die nächste Runde zählt <b>doppelt</b>.' : ''}`);
       return setX('🂠 Neu geben', true);
     }
     const min = high ? C.RANG[high.g.t] + 1 : 1;       // wer später dran ist, muss höher spielen
@@ -131,7 +180,7 @@ export function playRound(ui, s) {
     fb(`💡 Im normalen Spiel hättest du ${tr(count(C.SAU))}. ` + (min > 1 ? 'Für ein höheres Spiel reicht dein Blatt nicht: „Weiter“.' : 'Für ein eigenes Spiel ist das Blatt eher zu schwach: „Weiter“.'), 'tip');
   }
   function askCall(min, pass, n = 0) {
-    const h = st.hands[0], max = s.all ? 3 : 1, kinds = ['sau', 'wenz', 'solo'].filter(t => C.RANG[t] >= min && C.RANG[t] <= max && (t !== 'sau' || C.callable(h).length));
+    const h = st.hands[0], max = s.all ? 3 : 1, kinds = ['sau', 'wenz', 'solo'].filter(t => C.RANG[t] >= min && C.RANG[t] <= max && (t !== 'wenz' || rules.wenz) && (t !== 'sau' || C.callable(h).length));
     const label = { sau: 'Sauspiel', wenz: 'Wenz', solo: 'Solo' };
     const commit = g => {
       optsEl.innerHTML = ''; fb(''); view = g;
@@ -206,19 +255,31 @@ export function playRound(ui, s) {
     later(() => { const r = C.choose(st); put(r.card, r.why); }, watch ? 900 : 600);
   }
   function settle() {
-    const r = C.result(st), mine = st.player === 0 || st.partner === 0, won = r.won === mine;
-    const names = C.team(st).map(p => p || watch ? who(p) : 'Du'), alone = names.length === 1;
-    const head = watch ? `${alone ? 'Der Alleinspieler' : 'Die Spielerpartei'} ${r.won ? 'gewinnt' : 'verliert'}.` : won ? '🎉 Gewonnen!' : 'Diesmal hat es nicht gereicht.';
-    const items = [`${st.g.t === 'sau' ? 'Sauspiel' : C.gameName(st.g)} ${r.base}`, r.schneider && 'Schneider 10', r.schwarz && 'Schwarz 10', r.run && `${r.run} Laufende ${r.run * 10}`].filter(Boolean);
-    bd.innerHTML = tableHTML(p => `<b class="sk-pts">${st.pts[p]}</b>`, role).replace('sk-table', 'sk-table seats');
     settled = true;
-    const text = `<b>${head}</b><br>${names.join(' und ')} ${!alone ? 'haben zusammen' : st.player || watch ? 'hat' : 'hast'} <b>${r.pts}</b> von 120 Augen, die Gegner ${120 - r.pts}.<br><span class="small">Tarif: ${items.join(' + ')}${items.length > 1 ? ` = ${r.value}` : ''} Cent ${alone ? 'je Gegner' : 'je Verlierer'}</span>`;
+    const r = C.result(st, party ? rules.tarif : C.TARIF), plus = r.items.map(x => x.join(' ')).join(' + ') || '0', n = r.items.length;
+    const price = (r.mult > 1 ? `${n > 1 ? `(${plus})` : plus} × ${r.mult}` : plus) + (n > 1 || r.mult > 1 ? ` = ${r.value}` : '') + ' Cent';
+    const names = ps => ps.map(p => p || watch ? who(p) : 'Du').join(' und ');
+    let text, won;
+    if (r.ramsch) {
+      const me = r.losers.includes(0), many = r.losers.length > 1;
+      won = !me;
+      text = r.march >= 0 ? `<b>Durchmarsch!</b><br>${r.march ? `${SEATS[r.march]} hat alle acht Stiche gemacht und gewinnt` : 'Du hast alle acht Stiche gemacht und gewinnst'} gegen alle.`
+        : `<b>${me ? 'Diesmal hat es dich erwischt.' : '🎉 Davongekommen!'}</b><br>${names(r.losers)} ${many ? 'haben je' : me ? 'hast' : 'hat'} mit <b>${r.pts}</b> die meisten Augen und ${many ? 'verlieren' : me ? 'verlierst' : 'verliert'} den Ramsch.`;
+      text += `<br><span class="small">Tarif: ${price} an jeden Gewinner</span>`;
+    } else {
+      const team = C.team(st), mine = team.includes(0), alone = team.length === 1;
+      won = r.won === mine;
+      const head = watch ? `${alone ? 'Der Alleinspieler' : 'Die Spielerpartei'} ${r.won ? 'gewinnt' : 'verliert'}.` : won ? '🎉 Gewonnen!' : 'Diesmal hat es nicht gereicht.';
+      text = `<b>${head}</b><br>${names(team)} ${!alone ? 'haben zusammen' : st.player || watch ? 'hat' : 'hast'} <b>${r.pts}</b> von 120 Augen, die Gegner ${120 - r.pts}.<br><span class="small">Tarif: ${price} ${alone ? 'je Gegner' : 'je Verlierer'}</span>`;
+    }
+    bd.innerHTML = tableHTML(p => `<b class="sk-pts">${st.pts[p]}</b>`, role).replace('sk-table', 'sk-table seats');
     if (party) return party.onSettled(st, r, text, won);
     setX('↺ Neue Runde');
     ready(text);
     if (!watch && !won) fbEl.className = 'cs-fb tip';
   }
   function x() {
+    if (onX) { const f = onX; onX = null; setX(null); return f(); }
     if (!st.g || settled) return newDeal();
     if (!shown) return;
     setX(null);
