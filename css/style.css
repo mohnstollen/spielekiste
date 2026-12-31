@@ -437,3 +437,13 @@ button.sk-card { cursor: pointer; }
 .sk-table.seats .sk-name small { color: var(--accent); font-size: .85rem; font-weight: 600; }
 .sk-pts { font-size: 1.5rem; }
 @media (min-width: 600px) { .sk-group.hand .sk-row { flex-wrap: nowrap; } }
+.sk-name .sk-bal { font-weight: 600; font-size: .78rem; color: var(--muted); }
+.sk .plus, .modal .plus { color: var(--good-dark); } .sk .minus, .modal .minus { color: var(--bad); }
+.sk-sheet { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.sk-sheet th { font-size: .8rem; color: var(--muted); }
+.sk-sheet th, .sk-sheet td { padding: 6px 4px; border-bottom: 1px solid var(--line); text-align: right; }
+.sk-sheet td:first-child { text-align: left; }
+.sk-sheet td small { display: block; color: var(--muted); font-size: .74rem; }
+.sk-sheet tfoot td { font-weight: 700; border-bottom: 0; border-top: 2px solid var(--line); }
+.sk-sheetbox { margin-top: 12px; }
+.modal-body:has(.sk-sheet) { max-height: 60vh; overflow-y: auto; }

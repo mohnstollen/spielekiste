@@ -1,6 +1,6 @@
 # Spielekiste – Offline-Spiele als PWA
 
-Neun Spiele, Schach mit Coach, Schachaufgaben, eine Schachschule, ein Schafkopf-Tutor und ein Wissensquiz – mit Spielständen, Profilen, Statistik und Bestenlisten:
+Neun Spiele, Schach mit Coach, Schachaufgaben, eine Schachschule, ein Schafkopf-Tutor, Schafkopf-Partien und ein Wissensquiz – mit Spielständen, Profilen, Statistik und Bestenlisten:
 Sudoku (5 Stufen) · Minesweeper · 2048 · Solitär (Klondike) · FreeCell · Vier gewinnt · Reversi · Snake · Memory.
 
 **Schachschule:** Schach lernen in kleinen Schritten – 9 Kapitel mit 34 Lektionen: Brett, Figuren, Schlagen & Werte,
@@ -23,6 +23,10 @@ der Stich (gewinnen, bedienen, schmieren), der Spielablauf (geben, ansagen, Spie
 Die Übungen sind meist zufällig gemischt, falsche Antworten werden begründet. Dazu kommen ganze Runden gegen drei Computerspieler:
 erst zum Zuschauen mit Begründung jeder Karte, dann zum Selberspielen mit Tipps – Sauspiel, Wenz, Solo und das Spiel gegen einen
 Alleinspieler, am Ende mit Ansagen und Überbieten.
+
+**Schafkopf:** Freie Partien über 4, 8 oder 16 Runden gegen drei Computerspieler, mit Sauspiel, Wenz und Solo. Der Geber wechselt
+reihum, abgerechnet wird nach Tarif (Sauspiel 20, Wenz/Solo 50, Schneider, Schwarz und Laufende je 10 Cent). Ein Spielzettel zeigt
+jede Runde und den Kontostand aller vier. Partien lassen sich jederzeit unterbrechen; die Bestenliste wertet den Kontostand am Ende.
 
 **Quizleiter:** 15 Fragen aus dem Allgemeinwissen (345 Fragen in 5 Schwierigkeitsstufen), eine Punkteleiter bis 25.000
 mit Sicherheitsstufen nach Frage 5 und 10, drei Joker (50:50, Publikum, Freund), Aussteigen jederzeit möglich.
@@ -114,6 +118,7 @@ js/lib/chess-ai.js      Schach-KI: Bewertung (Feldtabellen, Mattführung), Alpha
 js/lib/chess-worker.js  Web Worker, in dem die KI rechnet; chess-engine.js spricht mit ihm (Rückfall: direkt rechnen)
 js/lib/schafkopf-core.js    Schafkopf-Regeln: Trümpfe, Stich, Bedienen, Rufsau, Abrechnung, einfache Mitspieler mit Begründung
 js/lib/schafkopf-cards.js   Bayerisches Blatt als eigene SVG-Zeichnungen
+js/lib/schafkopf-table.js   Spieltisch und Ablauf einer ganzen Runde (Tutor und freie Partien)
 js/lib/schafkopf-lessons.js Lehrstoff des Schafkopf-Tutors (Kapitel → Lektionen → Schritte)
 js/lib/quiz-questions.js Fragen der Quizleiter (Stufe, Kategorie, Frage, richtige und drei falsche Antworten)
 js/lib/chess-puzzles.js Aufgaben-Sammlung, erzeugt mit tools/make-puzzles.mjs (Engine-Partien mit eingestreutem Patzer)

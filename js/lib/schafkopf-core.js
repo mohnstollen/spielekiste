@@ -177,6 +177,12 @@ export function result(st) {
   return { pts, ...settle(pts, add(st.tricks), st.g, runners(cards, st.g)) };
 }
 
+// Was jeder Platz bekommt (+) oder zahlt (−). Der Alleinspieler rechnet mit allen drei Gegnern ab.
+export function payout(st, r) {
+  const own = team(st), v = r.won ? r.value : -r.value;
+  return [0, 1, 2, 3].map(p => own.includes(p) ? v * (own.length === 1 ? 3 : 1) : -v);
+}
+
 /* ---------- Einfache Mitspieler ---------- */
 // true = Freund, false = Gegner, null = noch unbekannt – nur aus dem, was `me` wissen kann
 export function friend(st, me, o) {

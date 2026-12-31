@@ -382,7 +382,7 @@ export const CHAPTERS = [
       { type: 'play', role: 'against', prompt: 'Einer der anderen spielt allein.' }
     ] },
     { id: 'alles', title: 'Alle Spielarten', desc: 'Ansagen, überbieten, spielen.', steps: [
-      { type: 'intro', text: 'Jetzt ist alles erlaubt: <b>Sauspiel, Wenz und Solo</b>. Wer später dran ist, muss höher spielen: Wenz schlägt Sauspiel, Solo schlägt Wenz. Wirst du überboten, darfst du einmal nachlegen – ein gleich hohes Spiel genügt dann, weil du früher dran warst.' },
+      { type: 'intro', text: 'Jetzt ist alles erlaubt: <b>Sauspiel, Wenz und Solo</b>. Wer später dran ist, muss höher spielen: Wenz schlägt Sauspiel, Solo schlägt Wenz. Wirst du überboten, darfst du einmal nachlegen – ein gleich hohes Spiel genügt dann, weil du früher dran warst. <span class="muted">Ganze Partien mit Kontostand gibt es im Hauptmenü unter „Schafkopf“.</span>' },
       { type: 'play', role: 'free', all: true, prompt: 'Eine Runde Schafkopf.' }
     ] }
   ]
