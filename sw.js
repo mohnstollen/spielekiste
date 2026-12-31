@@ -1,6 +1,6 @@
 // Service Worker: legt alle Dateien beim Installieren in den Cache und liefert sie offline aus.
 // Nach Änderungen an der App VERSION hochzählen, damit Geräte die neue Fassung laden.
-const VERSION = 'spielekiste-1.10.0';
+const VERSION = 'spielekiste-1.14.0';
 const FILES = [
   './', 'index.html', 'druck.html', 'kreuzwort.html', 'strassen.html', 'samurai.html', 'zahlenraetsel.html', 'manifest.webmanifest', 'css/style.css',
   'js/app.js', 'js/storage.js', 'js/lib/util.js', 'js/lib/sudoku-core.js', 'js/lib/cards.js',
@@ -9,6 +9,7 @@ const FILES = [
   'js/games/snake.js', 'js/games/memory.js', 'js/games/chess-school.js',
   'js/lib/chess-core.js', 'js/lib/chess-board.js', 'js/lib/chess-lessons.js', 'js/lib/chess-ai.js',
   'js/lib/chess-engine.js', 'js/lib/chess-worker.js', 'js/lib/chess-puzzles.js', 'js/games/chess-play.js', 'js/games/chess-puzzles.js',
+  'js/games/schafkopf-school.js', 'js/games/schafkopf-play.js', 'js/lib/schafkopf-table.js', 'js/lib/schafkopf-rules.js', 'js/lib/schafkopf-core.js', 'js/lib/schafkopf-cards.js', 'js/lib/schafkopf-lessons.js',
   'js/games/quiz.js', 'js/lib/quiz-questions.js',
   'js/lib/crossword-core.js', 'js/lib/crossword-words.js', 'js/lib/crossword-worker.js',
   'js/lib/strassen-core.js', 'js/lib/strassen-worker.js', 'js/lib/killer-core.js', 'js/lib/sudoku-worker.js', 'js/lib/samurai-core.js',

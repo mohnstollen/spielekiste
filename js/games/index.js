@@ -15,6 +15,8 @@ import memory from './memory.js';
 import schachschule from './chess-school.js';
 import schach from './chess-play.js';
 import aufgaben from './chess-puzzles.js';
+import schafkopf from './schafkopf-school.js';
+import schafkopfPartie from './schafkopf-play.js';
 import quiz from './quiz.js';
 
-export default [sudoku, minesweeper, g2048, solitaire, freecell, connect4, reversi, snake, memory, schachschule, schach, aufgaben, quiz];
+export default [sudoku, minesweeper, g2048, solitaire, freecell, connect4, reversi, snake, memory, schachschule, schach, aufgaben, schafkopf, schafkopfPartie, quiz];
