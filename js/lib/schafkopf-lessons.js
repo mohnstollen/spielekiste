@@ -8,7 +8,8 @@
 //   sort    Karten der Reihe nach antippen (choose, ok: richtige Reihenfolge, wrong)
 //   winner  Karte antippen, die den Stich gewinnt
 //   quiz    Auswahlfrage (options, answer: Index, explain)
-//   play    ganze Runde (role: 'watch' zuschauen, 'player' eigenes Sauspiel, 'free' mit Ansagen)
+//   play    ganze Runde (role: 'watch' zuschauen, 'player' eigenes Spiel (game), 'against' gegen einen Alleinspieler,
+//           'free' mit Ansagen; all: auch Wenz und Solo)
 import * as C from './schafkopf-core.js';
 import { suitSVG } from './schafkopf-cards.js';
 import { shuffle } from './util.js';
@@ -63,26 +64,34 @@ const table = rows => `<table class="cs-values">${rows.map(([a, b]) => `<tr><td>
 const POINT_TABLE = table([['Sau', 11], ['10', 10], ['König', 4], ['Ober', 3], ['Unter', 2], ['9, 8, 7', 0]]);
 
 /* ---------- Übungen mit Zufall ---------- */
-const trickGen = kind => () => {
+const trickGen = (kind, g = C.SAU) => () => {
   const lead = rnd(4);
   const cards = until(() => deal(4), c => {
-    const t = c.filter(x => C.isTrump(x)).length, f = C.follow(c[0]);
+    const t = c.filter(x => C.isTrump(x, g)).length, f = C.follow(c[0], g);
     if (kind === 'farbe') return !t && c.filter(x => x[0] === f).length >= 2;
     if (kind === 'trumpf') return f === 'T' && t >= 2;
     return f !== 'T' && t >= 1 && t <= 2;
   });
-  return { trick: { lead, cards } };
+  return { g, trick: { lead, cards } };
 };
-const legalGen = () => {
-  const c = until(() => { const d = deal(8); return { lead: d[0], hand: C.sortHand(d.slice(1)) }; },
-    x => { const n = C.legal(x.hand, x.lead).length; return n < 7 || Math.random() < 0.12; });
-  return { trick: { lead: 3, cards: [c.lead] }, hand: c.hand, choose: 'hand', ok: C.legal(c.hand, c.lead),
-    wrong: x => C.explainIllegal(c.hand, x, c.lead) || `${C.cap(C.theA(x))} darfst du spielen.` };
+const legalGen = (g = C.SAU) => {
+  const c = until(() => { const d = deal(8); return { lead: d[0], hand: C.sortHand(d.slice(1), g) }; },
+    x => { const n = C.legal(x.hand, x.lead, g).length; return n < 7 || Math.random() < 0.12; });
+  return { trick: { lead: 3, cards: [c.lead] }, hand: c.hand, choose: 'hand', ok: C.legal(c.hand, c.lead, g),
+    wrong: x => C.explainIllegal(c.hand, x, c.lead, g) || `${C.cap(C.theA(x))} darfst du spielen.` };
 };
 const callGen = () => {
   const hand = until(() => C.sortHand(deal(8)), h => { const n = C.callable(h).length; return n >= 1 && n <= 2; });
   return { hand, choose: C.SUITS.map(s => s + 'A'), chooseLabel: 'Welche Sau darfst du rufen?', ok: C.callable(hand).map(s => s + 'A'),
     wrong: c => C.callProblem(hand, c[0]) || `Die ${C.SUIT_NAME[c[0]]}-Sau darfst du rufen: Du hast sie nicht, aber eine andere Karte dieser Farbe.` };
+};
+// Beste Trumpffarbe fürs Solo – nur Blätter, bei denen eine Farbe klar vorn liegt
+const soloSuitGen = () => {
+  const n = (h, s) => h.filter(c => C.isTrump(c, SOLO(s))).length;
+  const hand = until(() => C.sortHand(deal(8)), h => { const [a, b] = C.SUITS.map(s => n(h, s)).sort((x, y) => y - x); return C.goodSolo(h) && a > b; });
+  const best = C.bestSoloSuit(hand);
+  return { hand, options: C.SUITS.map(s => C.SUIT_NAME[s]), answer: C.SUITS.indexOf(best),
+    explain: `Mit ${C.SUIT_NAME[best]} sind es ${n(hand, best)} Trümpfe: ${C.sortHand(hand.filter(c => C.isTrump(c, SOLO(best))), SOLO(best)).map(C.name).join(', ')}.` };
 };
 const RESULTS = ['Die Spielerpartei gewinnt', 'Die Spielerpartei gewinnt mit Schneider', 'Die Gegenpartei gewinnt', 'Die Gegenpartei gewinnt mit Schneider'];
 const settleGen = list => k => {
@@ -209,7 +218,7 @@ export const CHAPTERS = [
         text: 'Ist <b>Trumpf</b> angespielt, musst du irgendeinen Trumpf spielen – Ober, Unter oder Herz. Überstechen musst du nicht.' },
       { type: 'intro', trick: { lead: 3, cards: ['SA'] }, hand: ['HO', 'H7', 'EK', 'G9'], ok: ['HO', 'H7', 'EK', 'G9'], showOk: true,
         text: 'Hast du die verlangte Farbe nicht, bist du <b>frei</b>: Du darfst mit Trumpf stechen oder irgendeine andere Karte abwerfen. Stechen ist <b>kein</b> Zwang.' },
-      { type: 'mark', n: 4, gen: legalGen, prompt: 'Kare spielt aus, du bist dran. Markiere <b>alle Karten, die du spielen darfst</b>.', hint: 'Ist die angespielte Karte Trumpf oder Farbe? Hast du davon etwas?' },
+      { type: 'mark', n: 4, gen: () => legalGen(), prompt: 'Kare spielt aus, du bist dran. Markiere <b>alle Karten, die du spielen darfst</b>.', hint: 'Ist die angespielte Karte Trumpf oder Farbe? Hast du davon etwas?' },
       { type: 'quiz', trick: { lead: 3, cards: ['E9'] }, hand: ['EO', 'EU', 'HA', 'S7'], prompt: 'Eichel ist angespielt. Musst du den Eichel-Ober oder Eichel-Unter spielen?', options: ['Ja, es sind Eichelkarten', 'Nein, ich habe keine Eichel und bin frei'], answer: 1,
         explain: 'Ober und Unter sind Trumpf. Du hast also keine Eichel und darfst spielen, was du willst.' }
     ] },
@@ -326,8 +335,55 @@ export const CHAPTERS = [
       { type: 'play', role: 'player', prompt: 'Du hast ein gutes Blatt und spielst ein <b>Sauspiel</b>.' }
     ] },
     { id: 'ganze', title: 'Eine ganze Runde', desc: 'Mit Ansagen – mal Spieler, mal Gegner.', steps: [
-      { type: 'intro', text: 'Jetzt eine echte Runde: Sag „Weiter“ oder ein Sauspiel an. Spielt ein anderer, schau nach, ob du die <b>Rufsau</b> hast. Dann hilfst du dem Spieler – sonst bist du sein Gegner und suchst die Rufsau. <span class="muted">(Zum Üben gibt es hier nur Sauspiele.)</span>' },
+      { type: 'intro', text: 'Jetzt eine echte Runde: Sag „Weiter“ oder ein Sauspiel an. Spielt ein anderer, schau nach, ob du die <b>Rufsau</b> hast. Dann hilfst du dem Spieler – sonst bist du sein Gegner und suchst die Rufsau. <span class="muted">(Hier gibt es nur Sauspiele. Wenz und Solo spielst du im nächsten Kapitel.)</span>' },
       { type: 'play', role: 'free', prompt: 'Eine Runde Sauspiel.' }
+    ] }
+  ]
+},
+{
+  id: 'allein', title: 'Wenz und Solo', desc: 'Allein gegen drei: Rangfolge, gutes Blatt, eigenes Spiel und Gegenspiel.',
+  lessons: [
+    { id: 'wenzregeln', title: 'Der Wenz im Stich', desc: 'Nur die Unter stechen.', steps: [
+      { type: 'intro', groups: [{ label: 'Alle vier Trümpfe', cards: C.allTrumps(WENZ) }, { label: 'Eine Farbe beim Wenz', cards: ['A', 'Z', 'K', 'O', '9', '8', '7'].map(r => 'E' + r) }],
+        text: 'Beim <b>Wenz</b> gibt es nur <b>vier Trümpfe</b>: die Unter. Jede der vier Farben hat sieben Karten, auch Herz. Der <b>Ober</b> reiht sich zwischen König und 9 ein.' },
+      { type: 'sort', gen() {
+        const x = any(C.SUITS), o = ['A', 'Z', 'K', 'O', '9', '8', '7'].map(r => x + r);
+        return { choose: shuffle(o.slice()), ok: o, prompt: `Es ist <b>Wenz</b>. Sortiere <b>${C.SUIT_NAME[x]}</b> – die stärkste Karte zuerst.`, wrong: () => 'Es gibt noch eine stärkere Karte.', hint: 'Sau, 10, König, Ober, 9, 8, 7.' };
+      } },
+      { type: 'winner', n: 4, gen: k => trickGen(['farbe', 'stechen', 'farbe', 'trumpf'][k], WENZ)(), prompt: 'Es ist <b>Wenz</b>. Wem gehört der Stich?', hint: 'Liegt ein Unter im Stich? Sonst zählt nur die angespielte Farbe.' },
+      { type: 'mark', n: 3, gen: () => legalGen(WENZ), prompt: 'Es ist <b>Wenz</b>. Kare spielt aus. Markiere <b>alle Karten, die du spielen darfst</b>.', hint: 'Ober und Herz sind ganz normale Farbkarten.' }
+    ] },
+    { id: 'wenzblatt', title: 'Ein Blatt für den Wenz', desc: 'Unter und lange Farben von oben.', steps: [
+      { type: 'intro', hand: ['EU', 'HU', 'GA', 'GZ', 'GK', 'SA', 'S8', 'E9'],
+        text: '<b>Faustregel:</b> mindestens <b>zwei Unter</b> und Farben, die <b>von oben her lückenlos</b> sind: Sau, 10, König … Höchstens drei Karten sollten schwach sein. Hier gewinnen Gras-Sau, -10 und -König der Reihe nach, sobald die Unter der Gegner weg sind.' },
+      { type: 'quiz', hand: ['EU', 'GU', 'EA', 'EZ', 'SA', 'SZ', 'HA', 'H9'], prompt: 'Taugt dieses Blatt für einen Wenz?', options: ['Ja', 'Nein'], answer: 0, explain: 'Ja: die zwei höchsten Unter und fünf Farbkarten, die von oben her lückenlos sind.' },
+      { type: 'quiz', hand: ['EO', 'GO', 'SU', 'HA', 'HK', 'H8', 'E9', 'G7'], prompt: 'Und dieses?', options: ['Ja', 'Nein'], answer: 1, explain: 'Nein. Beim Wenz sind die beiden Ober und die Herzkarten kein Trumpf – übrig bleibt ein einziger, der kleinste Unter.' },
+      { type: 'quiz', prompt: 'Warum spielt man beim Wenz meist zuerst die Unter an?', options: ['Damit die Gegner ihre Unter verlieren', 'Weil Unter viele Augen zählen'], answer: 0, explain: 'Sind alle Unter gefallen, kann niemand mehr deine Säue und Zehner stechen.' }
+    ] },
+    { id: 'wenzspielen', title: 'Dein erster Wenz', desc: 'Du spielst allein gegen drei.', steps: [
+      { type: 'intro', text: 'So gehst du vor:<ul><li>Zieh mit deinen <b>höchsten Untern</b> die Trümpfe der anderen.</li><li>Zähle mit: Es gibt nur <b>vier</b>.</li><li>Spiel danach deine Farben <b>von oben</b> herunter.</li></ul>Auch allein brauchst du <b>61 Augen</b>.' },
+      { type: 'play', role: 'player', game: 'wenz', prompt: 'Du spielst einen <b>Wenz</b>.' }
+    ] },
+    { id: 'soloblatt', title: 'Ein Blatt für das Solo', desc: 'Welche Farbe wird Trumpf?', steps: [
+      { type: 'intro', hand: ['EO', 'GO', 'EU', 'SA', 'SZ', 'S9', 'S7', 'EA'],
+        text: '<b>Faustregel:</b> mindestens <b>sechs Trümpfe</b>, darunter zwei Ober, und daneben höchstens eine schwache Farbkarte. Als Trumpf wählst du die Farbe, von der du am meisten hast. Hier wird es ein <b>Schellen-Solo</b> mit sieben Trümpfen. Beim Herz-Solo sind die Trümpfe wie beim Sauspiel.' },
+      { type: 'quiz', n: 4, gen: soloSuitGen, prompt: 'Du willst ein Solo spielen. Welche Farbe machst du zum <b>Trumpf</b>?' },
+      { type: 'winner', n: 3, gen: k => { const x = ['G', 'S', 'E'][k]; return { ...trickGen(k === 1 ? 'trumpf' : 'stechen', SOLO(x))(), prompt: `Es ist <b>${C.SUIT_NAME[x]}-Solo</b>. Wem gehört der Stich?`, hint: `Trumpf sind Ober, Unter und ${C.SUIT_NAME[x]}.` }; } },
+      { type: 'mark', n: 2, gen: k => { const x = ['S', 'G'][k]; return { ...legalGen(SOLO(x)), prompt: `Es ist <b>${C.SUIT_NAME[x]}-Solo</b>. Markiere <b>alle Karten, die du spielen darfst</b>.`, hint: 'Herz ist hier eine normale Farbe.' }; } }
+    ] },
+    { id: 'solospielen', title: 'Dein erstes Solo', desc: 'Farbe wählen und allein gewinnen.', steps: [
+      { type: 'play', role: 'player', game: 'solo', prompt: 'Du hast ein Blatt für ein <b>Solo</b>.' }
+    ] },
+    { id: 'gegenspiel', title: 'Zu dritt gegen einen', desc: 'Gegen Wenz und Solo verteidigen.', steps: [
+      { type: 'intro', text: 'Spielt ein anderer Wenz oder Solo, seid ihr übrigen <b>drei Partner</b>:<ul><li>Gewinnt ein Partner den Stich sicher, <b>schmiere</b> ihm.</li><li>Gewinnt der Alleinspieler, gib ihm <b>möglichst wenig</b>.</li><li>Zusammen reichen euch <b>60 Augen</b>.</li></ul>' },
+      { type: 'pick', g: WENZ, trick: { lead: 1, cards: ['HK', 'HA', 'H8'] }, hand: ['GO', 'SA', 'HZ', 'H7', 'E9'], choose: 'hand', ok: ['HZ'],
+        prompt: 'Kare spielt einen <b>Wenz</b>. Resi hat den Herz-König angespielt, Sepp die Sau gelegt. Was spielst du als Letzter?',
+        wrong: c => C.explainIllegal(['GO', 'SA', 'HZ', 'H7', 'E9'], c, 'HK', WENZ) || 'Die Herz-7 ist erlaubt, bringt aber nichts. Der Stich gehört schon deiner Partei!', success: 'Genau: Sepp ist dein Partner, der Stich ist sicher – 10 Augen extra.', hint: 'Du musst Herz bedienen. Wem gehört der Stich gerade?' },
+      { type: 'play', role: 'against', prompt: 'Einer der anderen spielt allein.' }
+    ] },
+    { id: 'alles', title: 'Alle Spielarten', desc: 'Ansagen, überbieten, spielen.', steps: [
+      { type: 'intro', text: 'Jetzt ist alles erlaubt: <b>Sauspiel, Wenz und Solo</b>. Wer später dran ist, muss höher spielen: Wenz schlägt Sauspiel, Solo schlägt Wenz. Wirst du überboten, darfst du einmal nachlegen – ein gleich hohes Spiel genügt dann, weil du früher dran warst.' },
+      { type: 'play', role: 'free', all: true, prompt: 'Eine Runde Schafkopf.' }
     ] }
   ]
 }

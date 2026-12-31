@@ -18,10 +18,11 @@ Die KI rechnet in einem Web Worker, damit die Oberfläche flüssig bleibt.
 **Schachaufgaben:** Runden mit 10 Aufgaben (Matt in 1, Matt in 2, Material gewinnen), 3 Schachaufgaben im Rätsel des Tages
 und eine **Lernkartei**: Falsch gelöste Aufgaben kommen am nächsten Tag wieder, dann nach 3, 7 und 14 Tagen.
 
-**Schafkopf-Tutor:** Schafkopf lernen von Anfang an – 5 Kapitel mit 21 Lektionen: Karten und Augen, Trumpf und Farben,
-der Stich (gewinnen, bedienen, schmieren), der Spielablauf (geben, ansagen, Spielarten, Abrechnung) und das Sauspiel mit Rufsau.
-Die Übungen sind meist zufällig gemischt, falsche Antworten werden begründet. Am Ende stehen ganze Runden Sauspiel gegen drei
-Computerspieler, erst zum Zuschauen mit Begründung jeder Karte, dann zum Selberspielen mit Tipps.
+**Schafkopf-Tutor:** Schafkopf lernen von Anfang an – 6 Kapitel mit 28 Lektionen: Karten und Augen, Trumpf und Farben,
+der Stich (gewinnen, bedienen, schmieren), der Spielablauf (geben, ansagen, Spielarten, Abrechnung) das Sauspiel mit Rufsau, dazu Wenz und Solo.
+Die Übungen sind meist zufällig gemischt, falsche Antworten werden begründet. Dazu kommen ganze Runden gegen drei Computerspieler:
+erst zum Zuschauen mit Begründung jeder Karte, dann zum Selberspielen mit Tipps – Sauspiel, Wenz, Solo und das Spiel gegen einen
+Alleinspieler, am Ende mit Ansagen und Überbieten.
 
 **Quizleiter:** 15 Fragen aus dem Allgemeinwissen (345 Fragen in 5 Schwierigkeitsstufen), eine Punkteleiter bis 25.000
 mit Sicherheitsstufen nach Frage 5 und 10, drei Joker (50:50, Publikum, Freund), Aussteigen jederzeit möglich.

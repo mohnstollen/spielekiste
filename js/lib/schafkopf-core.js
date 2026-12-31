@@ -89,6 +89,40 @@ export function bestCall(hand) {   // am liebsten die Farbe mit den wenigsten Ka
   return callable(hand).sort((a, b) => cost(a) - cost(b))[0];
 }
 
+/* ---------- Wenz und Solo ---------- */
+export const RANG = { sau: 1, wenz: 2, solo: 3 };                        // höheres Spiel sticht niedrigeres
+export const gameName = g => g.t === 'sau' ? `Sauspiel auf ${CALL_NAME[g.call]}` : g.t === 'wenz' ? 'Wenz' : `${SUIT_NAME[g.suit]}-Solo`;
+// Farbkarten, die nur noch durch Trumpf verloren gehen können: eigene Sau, dann 10, König … ohne Lücke
+export function masters(hand, g) {
+  const order = RANKS.filter(r => r !== 'U' && (r !== 'O' || g.t === 'wenz'));
+  return SUITS.filter(s => s !== trumpSuit(g)).flatMap(s => {
+    const gap = order.findIndex(r => !hand.includes(s + r));
+    return order.slice(0, gap < 0 ? order.length : gap).map(r => s + r);
+  });
+}
+// Faustregel Wenz: mindestens zwei Unter und höchstens drei Karten, die weder Trumpf noch hoch sind
+export function goodWenz(hand) {
+  const g = { t: 'wenz' }, u = hand.filter(c => c[1] === 'U').length, m = masters(hand, g).length;
+  return u >= 2 && u + m >= (u === 2 && !hand.includes('EU') ? 6 : 5);
+}
+// Trumpffarbe mit den meisten Trümpfen, bei Gleichstand mit den meisten hohen Farbkarten
+export function bestSoloSuit(hand) {
+  const v = s => { const g = { t: 'solo', suit: s }; return hand.filter(c => isTrump(c, g)).length * 10 + masters(hand, g).length; };
+  return SUITS.slice().sort((a, b) => v(b) - v(a))[0];
+}
+// Faustregel Solo: mindestens sechs Trümpfe mit zwei Obern, dazu höchstens eine schwache Farbkarte
+export function goodSolo(hand) {
+  const g = { t: 'solo', suit: bestSoloSuit(hand) }, t = hand.filter(c => isTrump(c, g)).length;
+  const ob = hand.filter(c => c[1] === 'O').length, ou = ob + hand.filter(c => c[1] === 'U').length;
+  return t >= 6 && ob >= 2 && ou >= 3 && t + masters(hand, g).length >= 7;
+}
+// Höchstes Spiel, für das das Blatt reicht (oder null)
+export function bestGame(hand) {
+  if (goodSolo(hand)) return { t: 'solo', suit: bestSoloSuit(hand) };
+  if (goodWenz(hand)) return { t: 'wenz' };
+  return goodSauspiel(hand) ? { t: 'sau', call: bestCall(hand) } : null;
+}
+
 /* ---------- Abrechnung ---------- */
 // Laufende: ununterbrochene Reihe der höchsten Trümpfe in der Hand einer Partei
 export function runners(cards, g) {
@@ -111,14 +145,17 @@ export function newRound(hands, vorhand) {
   return { hands: hands.map(h => h.slice()), dealt: hands.map(h => h.slice()), g: null, player: -1, partner: -1, known: false, callDone: false,
     vorhand, turn: vorhand, trick: [], seen: [], pts: [0, 0, 0, 0], tricks: [0, 0, 0, 0], ledSuits: [] };
 }
-export function announce(st, player, call) {
-  st.g = { t: 'sau', call }; st.player = player;
-  st.partner = st.hands.findIndex(h => h.includes(call + 'A'));
+// Bei Wenz und Solo gibt es keinen Partner (−1), und die Parteien stehen sofort fest
+export function announce(st, player, g) {
+  st.g = g; st.player = player;
+  st.partner = g.call ? st.hands.findIndex(h => h.includes(g.call + 'A')) : -1;
+  if (!g.call) { st.known = true; st.callDone = true; }
 }
+export const team = st => [st.player, st.partner].filter(p => p >= 0);
 export const legalNow = (st, p = st.turn) => legal(st.hands[p], st.trick.length ? st.trick[0].c : null, st.g, st.callDone);
 // Karte ausspielen; liefert den fertigen Stich { winner, cards, points } oder null
 export function play(st, c) {
-  const p = st.turn, sau = st.g.call + 'A';
+  const p = st.turn, sau = st.g.call ? st.g.call + 'A' : null;
   if (!st.trick.length) {
     const f = follow(c, st.g);
     st.ledSuits.push(f);
@@ -135,8 +172,8 @@ export function play(st, c) {
 }
 export const over = st => st.hands.every(h => !h.length);
 export function result(st) {
-  const team = [st.player, st.partner], add = a => team.reduce((s, p) => s + a[p], 0);
-  const cards = team.flatMap(p => st.dealt[p]), pts = add(st.pts);
+  const own = team(st), add = a => own.reduce((s, p) => s + a[p], 0);
+  const cards = own.flatMap(p => st.dealt[p]), pts = add(st.pts);
   return { pts, ...settle(pts, add(st.tricks), st.g, runners(cards, st.g)) };
 }
 
@@ -164,11 +201,16 @@ export function choose(st, me = st.turn) {
     const aces = L.filter(c => c[1] === 'A' && !trump(c) && !st.ledSuits.includes(c[0]) && c !== g.call + 'A');
     if (party && T.length && outT.length) {
       if (outT.every(c => pw(c) < pw(T[0]))) return { card: T[0], why: 'der höchste Trumpf, der noch im Spiel ist – er zieht den Gegnern Trumpf heraus' };
-      if (me !== st.player || T.length > 2) return { card: by(T, cheap), why: 'die Spielerpartei spielt Trumpf an' };
+      if (me !== st.player || T.length > 2) return { card: by(T, cheap), why: me === st.player && !g.call ? 'der Alleinspieler zieht Trumpf' : 'die Spielerpartei spielt Trumpf an' };
     }
     if (!party && !st.callDone) {
       const search = L.filter(c => follow(c, g) === g.call);
       if (search.length) return { card: by(search, cheap), why: 'sucht die Rufsau, damit alle sehen, wer zusammengehört' };
+    }
+    // Der Alleinspieler bringt nach dem Trumpfziehen seine hohen Farbkarten heim
+    if (me === st.player && !g.call) {
+      const high = L.filter(c => !trump(c) && unseen.every(x => x[0] !== c[0] || trump(x) || power(x, c[0], g) < power(c, c[0], g)));
+      if (high.length) return { card: by(high, c => -points(c)), why: 'die höchste Karte, die von dieser Farbe noch im Spiel ist' };
     }
     if (aces.length) return { card: aces[0], why: 'eine Sau gleich beim ersten Anspiel der Farbe – da können meist noch alle bedienen' };
     const side = L.filter(c => !trump(c));

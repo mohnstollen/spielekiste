@@ -1,6 +1,6 @@
 // Service Worker: legt alle Dateien beim Installieren in den Cache und liefert sie offline aus.
 // Nach Änderungen an der App VERSION hochzählen, damit Geräte die neue Fassung laden.
-const VERSION = 'spielekiste-1.11.0';
+const VERSION = 'spielekiste-1.12.0';
 const FILES = [
   './', 'index.html', 'druck.html', 'kreuzwort.html', 'strassen.html', 'samurai.html', 'zahlenraetsel.html', 'manifest.webmanifest', 'css/style.css',
   'js/app.js', 'js/storage.js', 'js/lib/util.js', 'js/lib/sudoku-core.js', 'js/lib/cards.js',
